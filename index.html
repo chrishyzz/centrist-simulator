@@ -1,771 +1,480 @@
-
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Centrist Simulator</title>
+<meta name="description" content="An ASCII satire of the political career. Win an election, pass a bill and cash in. Try not to fix anything.">
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
---bg:#f4f1ea;--fg:#1d1d1b;--dim:#8a867c;--hi:#b3261e;--npc:#1a5fb4;--door:#8a5a00;--panel:#e8e4d8}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0f0e;--fg:#c9f2c7;--dim:#4f6b4e;--hi:#ffd866;--npc:#6cb6ff;--door:#d9a441;--panel:#161916}}
-:root[data-theme="dark"]{--bg:#0e0f0e;--fg:#c9f2c7;--dim:#4f6b4e;--hi:#ffd866;--npc:#6cb6ff;--door:#d9a441;--panel:#161916}
-/* Chapter 1 always uses its own dark palette */
-html:root.ch1{--bg:#101110;--fg:#bbbbbb;--dim:#8a8a92;--hi:#ffd866;--npc:#6cb6ff;--door:#d9a441;--panel:#1b1d1b}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"Courier New",Courier,monospace}
-html.ch1,html.ch1 body{font-family:"Fira Mono",Consolas,Menlo,"Courier New",monospace}
-
-main{max-width:1200px;margin:0 auto;padding:16px}
-h1{font-size:14px;font-weight:normal;color:var(--dim);margin:0 0 8px}
-
-#timer{
-  font-size:38px;
-  line-height:1.1;
-  font-weight:bold;
-  letter-spacing:2px;
-  color:var(--hi);
-  margin:4px 0 8px;
-  font-variant-numeric:tabular-nums;
-}
-
-#hud{font-size:13px;color:var(--dim);margin:0 0 14px;min-height:1.2em}
-
-#game-layout{
-  display:grid;
-  grid-template-columns:minmax(0,1fr) 340px;
-  gap:20px;
-  align-items:start;
-}
-
-#map-wrap{
-  min-width:0;
-  max-width:100%;
-  overflow-x:auto;
-  overscroll-behavior-x:contain;
-  -webkit-overflow-scrolling:touch;
-}
-
-pre{
-  margin:0;
-  font-size:22px;
-  line-height:1.15;
-  white-space:pre;
-  font-variant-ligatures:none;
-  width:max-content;
-  min-width:100%;
-}
-
-html.ch1 pre{font-size:16px;line-height:1.15}
-
-#side-panel{min-width:0}
-
-.p{color:var(--hi);font-weight:bold}.n{color:var(--npc);font-weight:bold}.d{color:var(--door)}.t{color:var(--door)}.w{color:var(--dim)}
-
-#log{margin-top:0;padding:10px;background:var(--panel);min-height:84px;max-height:320px;overflow-y:auto;font-size:15px;line-height:1.5;white-space:pre-wrap}
-#log div{margin:0 0 6px}
-#log .dim{color:var(--dim)}
-#log .nar{color:var(--door)}
-#log .al{color:var(--hi);font-weight:bold}
-#log .npc{background:var(--bg);color:#fff;border:1px solid var(--hi);padding:6px 12px;margin:0 0 8px}
-#log .npc .who{color:#fff;font-size:13px}
-
-#opts button,#pad button,#restart{font:inherit;background:none;color:var(--fg);border:1px solid var(--dim);padding:6px 12px;margin:6px 6px 0 0;cursor:pointer}
-#opts button{display:block;max-width:100%;text-align:left;white-space:normal;color:var(--hi)}
-#pad{margin-top:12px;display:grid;grid-template-columns:repeat(3,56px);gap:4px}
-#pad button{margin:0;padding:10px 0}
-.help{color:var(--dim);font-size:12px;margin-top:10px}
-#restart{font-size:12px;padding:3px 8px;margin:6px 0 0}
-
-#popup{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
-#popup[hidden]{display:none}
-#popup .box{max-width:480px;width:100%;background:var(--panel);border:1px solid var(--door);padding:18px}
-#popup .who{color:var(--door);font-size:12px;letter-spacing:2px;margin-bottom:10px}
-#popup-text{font-size:16px;line-height:1.5;color:var(--fg)}
-#popup button{font:inherit;background:none;color:var(--fg);border:1px solid var(--door);padding:6px 14px;margin-top:14px;cursor:pointer}
-
-@media(max-width:760px){
-  main{padding:12px}
-  #game-layout{grid-template-columns:minmax(0,1fr);gap:14px}
-  #map-wrap{width:100%}
-  html.ch1 pre{font-size:14px}
-  #timer{font-size:34px}
-}
-</style>
-</head>
-<body>
-<main>
-
-<h1 id="title">TWO ROOMS</h1>
-<div id="timer"></div>
-<div id="hud"></div>
-
-<div id="game-layout">
-  <div id="map-wrap">
-    <pre id="map"></pre>
-  </div>
-
-  <div id="side-panel">
-    <div id="log"></div>
-    <div id="opts"></div>
-    <div id="pad">
-      <span></span><button data-k="up">^</button><span></span>
-      <button data-k="left">&lt;</button><button data-k="down">v</button><button data-k="right">&gt;</button>
-    </div>
-    <div class="help">Arrow keys / WASD to move. Walk into things to interact. 1 / 2 to answer.</div>
-    <button id="restart">Restart</button>
-  </div>
+*{box-sizing:border-box;min-width:0}
+button,h1,p{font-family:inherit;font-weight:normal}
+body{--bg:#1b1a2b;--ink:#e6e8f8;--line:#c3cdfa;--soft:#6c6a96;--opt:#25233a;--hot:#eef1ff;--good:#9fd18b;--bad:#ff8c7d;--veil:rgba(12,11,24,.72);--gone:#3a3754;--gonet:#a3a1c4;--rec:#dfe4fb;--rect:#1b1a2b;--recl:#ffffff;
+margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden}
+body.park{--bg:#f3f1e6;--ink:#22301f;--line:#2b7a6b;--soft:#7d9a78;--opt:#fff;--hot:#1c5449;--good:#1f6b4c;--bad:#b3261e;--veil:rgba(40,60,35,.45);--gone:#dfe5d2;--gonet:#6c7a62;--rec:#f2c94c;--rect:#22301f;--recl:#b58a24}
+button{font:inherit;color:inherit;cursor:pointer;border-radius:0}
+button:focus-visible{outline:3px solid #8ea2ff;outline-offset:2px}
+#g{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(130px,24vw,280px);height:100vh;height:100dvh}
+#v{container-type:inline-size;position:relative;overflow:hidden;outline:none}
+:root{--z:1;--r:1}#mp,#ft,.flash{font-size:calc(var(--u)/var(--z));line-height:1}#mp i,.pp,#ft i,.flash i{display:flex;align-items:center;justify-content:center;white-space:pre}.leaf{font-size:calc(1em*var(--leaf,1))}#mp{--u:clamp(20px,3.1vw,34px);position:absolute;left:0;top:0;transition:transform .22s ease-out}
+#mp div{display:flex}#mp i,.pp{font-style:normal;width:calc(var(--u)*.6);height:calc(var(--u)*1.18);flex:none;text-align:center;overflow:hidden}
+.pp{position:absolute;left:0;top:0;transition:transform .16s linear}
+#s{padding:14px 12px;display:flex;flex-direction:column;gap:12px;font-size:calc(14px/var(--z)*var(--r));overflow:hidden;background:var(--bg);z-index:2}
+#clock{font-size:calc(clamp(28px,5vw,46px)/var(--z)*1);line-height:1;color:var(--hot);text-align:center;font-variant-numeric:tabular-nums}
+#clock.low{color:var(--bad)}
+#clock.hit{animation:hit 1.7s ease-out}@keyframes hit{0%,60%{color:#ff4a3a;transform:scale(1.18)}100%{transform:none}}
+#pa{overflow-y:auto;background:#eceffd;color:#1b1a2b;padding:12px 10px;flex:1}.park #pa{background:#d6ece4;color:#1c5449}
+#pa h1{font-size:calc(15px/var(--z)*var(--r));text-align:center;border-bottom:1px solid;padding-bottom:7px;margin:0 0 9px}
+#cl p{margin:0 0 9px;line-height:1.3;animation:ty 1.6s}@keyframes ty{0%{background:#aebcff}}
+#bl{text-align:center;margin-top:40px;opacity:.75}
+#sum{font-size:calc(clamp(15px,2.1vw,24px)/var(--z)*var(--r));text-align:center;margin-bottom:8px;overflow-wrap:anywhere}#heap{word-break:break-all;line-height:1.15;font-size:calc(18px/var(--z)*var(--r));color:#2b7a6b}
+#al{min-height:5.6em;font-size:calc(13px/var(--z)*var(--r))}.b{color:var(--good)}.k{color:var(--bad)}.y{color:var(--line)}
+#veil{position:fixed;inset:0;z-index:5;background:var(--veil);display:flex;align-items:center;justify-content:center;padding:16px}
+#veil[hidden],#night[hidden],#fin[hidden]{display:none}
+#dl{width:min(660px,100%);max-height:100%;overflow-y:auto;background:var(--bg);border:3px solid var(--line);padding:20px}
+#dl p{margin:0 0 14px}#who{color:var(--line)}#dl{overflow-wrap:break-word}#say{font-size:calc(18px*var(--d,1))}#added{white-space:pre-line}#added.k,#added.b{font-size:calc(19px*var(--d,1));line-height:1.35}
+#list{margin-bottom:16px;font-size:calc(14px/var(--z)*var(--r))}#list span{scroll-margin-bottom:130px}#list:not([hidden])+#ops{position:sticky;bottom:-20px;background:var(--bg);padding:10px 0 20px;margin-bottom:-20px}#list div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;border-bottom:1px solid var(--soft);padding:3px 0}#list div>span:last-child{margin-left:auto;flex:none}
+#ops{display:grid;gap:12px}
+#ops button{width:100%;min-height:56px;text-align:left;padding:13px 14px;border:2px solid var(--soft);background:var(--opt);color:var(--ink);font-size:17px;line-height:1.35}
+#ops .rec{background:var(--rec);border-color:var(--recl);color:var(--rect)}
+#ops small{display:block;font-size:13px}#ops.wait button{pointer-events:none}#ops.off{visibility:hidden}
+.big #dl{width:min(860px,100%);text-align:center;padding:clamp(24px,6vw,56px) clamp(18px,5vw,48px)}
+.big #say{font-size:calc(clamp(26px,5.2vw,50px)/var(--z)*var(--r));line-height:1.2;color:var(--hot);margin:0 0 clamp(22px,4vw,40px)}
+.tell #dl{border-color:#ff6b5c}.tell #who{color:var(--bad);font-size:18px}.tell #say{color:var(--ink)}
+.big #ops button{width:auto;min-width:180px;margin:0 auto;text-align:center;font-size:15px}
+.bad #dl{border-color:#ff6b5c}.bad #who{text-align:center;color:#ff6b5c;font-size:calc(clamp(34px,8vw,64px)/var(--z)*1);line-height:1.05}
+.flash{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;align-items:center;justify-content:center;--u:min(84px,12cqw);color:#ff6b5c;animation:flash 1.9s ease-out both}
+.flash i{font-style:normal;flex:none;width:calc(var(--u)*.6);height:calc(var(--u)*1.18);text-align:center;background:#1b1a2b}
+@keyframes flash{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}65%{opacity:1}100%{opacity:0;transform:translateY(-40px)}}
+#pad{position:absolute;left:12px;bottom:12px;z-index:3;display:none;grid-template-columns:repeat(3,52px);gap:4px}
+#pad button{height:48px;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--bg);border:1px solid var(--soft);opacity:.9}
+@media(pointer:coarse){#pad{display:grid}}
+#night{position:fixed;inset:0;z-index:6;background:#1b1a2b;color:#e6e8f8;display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto}
+#nb{width:min(620px,100%);font-size:clamp(13px,2.6vw,18px);line-height:1.6}#nb h1{margin:0;text-align:center;color:#eef1ff;font-size:calc(clamp(30px,8vw,56px)/var(--z)*1);line-height:1.15}
+#nb>p{text-align:center;margin:0 0 22px;color:#a9a7cc}#nr div{display:flex;justify-content:space-between;gap:12px}#nr span:last-child{white-space:nowrap}
+#nr{font-size:calc(1em/var(--z))}#nc,#nt{font-size:calc(1em/var(--z));white-space:nowrap;overflow:hidden;min-height:1.6em}#nc{color:#7fd6a8;margin-top:18px}#nt{color:#c3cdfa}
+#nk{text-align:center;color:#eef1ff;font-size:calc(clamp(56px,16vw,110px)/var(--z)*1);line-height:1.1;font-variant-numeric:tabular-nums;margin:10px 0}
+#nm{text-align:center;min-height:4.8em}#nb button{display:block;margin:0 auto;min-height:52px;padding:10px 24px;background:#dfe4fb;border:2px solid #fff;color:#1b1a2b}#nb button[hidden]{display:none}
+body.free #clock{display:none}
+body.atlas{--bg:#f1eefc;--ink:#2a2438;--line:#c23a26;--soft:#a99fd0;--opt:#ffffff;--hot:#a32f1d;--good:#1f6b4c;--bad:#b3261e;--veil:rgba(60,45,90,.45);--gone:#c9c4e4;--gonet:#6d6690;--rec:#e8604c;--rect:#1f0d0a;--recl:#a32f1d}
+.atlas #pa{background:#fff;color:#2a2438}.atlas #heap{color:#c23a26}
+.mind #dl{border-style:dashed;background:var(--opt)}.mind #say{font-size:calc(clamp(20px,3.4vw,30px)/var(--z)*var(--r));line-height:1.3}
+.flash.gain{color:#8ff0c0;--u:min(70px,10.5cqw)}.flash.floor{color:#ffd866}.flash.hurt{--u:min(70px,10cqw)}
+#pa #ch{margin-top:18px}#con{color:#1a5fb4;font-size:calc(24px/var(--z)*var(--r));line-height:1.1;word-break:break-all}#con .lost{color:#d5d0ea}
+#fin{position:fixed;inset:0;z-index:7;background:#1b1a2b;color:#e6e8f8;overflow-y:auto;padding:22px 18px 30px}
+#fb{container-type:inline-size;width:min(700px,100%);margin:0 auto;font-size:clamp(13px,2.4vw,17px);line-height:1.5}#fb p{text-align:center;margin:0;color:#a9a7cc}
+#fb h1{margin:0 0 14px;text-align:center;font-size:calc(clamp(38px,12.5vw,112px)/var(--z)*1);line-height:1.05;letter-spacing:.08em}
+#fl div{padding:3px 0}#fl .q{display:block;color:#a9a7cc;margin-top:12px}#fl .b{color:#9fd18b}#fl .y{color:#ff9d8c}#fl .z{color:#c3cdfa}
+#ft{margin-top:22px!important}
+#ft{--u:min(30px,calc(100cqw/21.7));width:calc(var(--u)*21.6);margin:0 auto;transition:opacity .8s}#ft div{display:flex}#ft i{font-style:normal;width:calc(var(--u)*.6);height:calc(var(--u)*1.18);flex:none;text-align:center;overflow:hidden}
+#fin .off{opacity:0;pointer-events:none}#fb #fc{min-height:1.5em;margin:6px 0 18px}#fb #fr{color:#fff;font-size:clamp(16px,3.2vw,23px);min-height:3em;margin-bottom:16px}
+#fg{display:block;margin:0 auto;min-height:56px;padding:10px 24px;background:#dfe4fb;border:2px solid #fff;color:#1b1a2b}#fg small{display:block;font-size:13px}
+#al,#st{overflow-wrap:break-word}
+@media(max-width:640px) and (orientation:portrait){
+#g{grid-template:auto minmax(0,1fr) auto 112px/auto minmax(0,1fr);grid-template-areas:"c p" "v v" "a a" "d s"}
+#s{display:contents}#v{grid-area:v}#clock{grid-area:c;align-self:center;padding:0 12px}#pa{grid-area:p;height:116px;padding:8px 10px}body.free #pa{grid-column:1/-1}
+#al{grid-area:a;height:calc(13px*1.45*var(--r)*4 + 10px);min-height:0;overflow-y:auto;padding:8px 12px 0;font-size:calc(13px/var(--z)*var(--r))}
+#st{grid-area:s;padding:4px 12px;align-self:center;font-size:calc(13px/var(--z)*var(--r))}#pad{grid-area:d;position:static;padding:4px 0 8px 12px}
+#pa h1{padding-bottom:4px;margin-bottom:5px;font-size:calc(14px/var(--z))}#con{font-size:calc(22px/var(--z))}#sum{margin-bottom:3px}#heap{font-size:calc(12px/var(--z))}#bl{margin-top:14px}#cl p{margin-bottom:4px}
+.atlas #pa{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}.atlas #pa h1{grid-row:1;margin-top:0}.atlas #sum{grid-column:1}.atlas #heap{grid-column:1}.atlas #pa #ch{grid-column:2;margin-top:0}.atlas #con{grid-column:2;grid-row:2/4}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body class="park">
+<div id="g"><div id="v" tabindex="0" role="application" aria-label="Map. Move with the arrow keys."><div id="mp"></div>
 </div>
-
-</main>
-<div id="popup" hidden>
-<div class="box"><div class="who">NARRATOR</div><div id="popup-text"></div><button id="popup-ok">[1] Continue</button></div>
-</div>
-
-<!-- Chapter 1 data. If these two files are missing the door in the second room will say so. -->
-<script src="maps/chapter1-map.js"></script>
-<script src="content/chapter1-content.js"></script>
-
+<div id="pad"><span></span><button type="button" data-d="0,-1" aria-label="Up">↑</button><span></span><button type="button" data-d="-1,0" aria-label="Left">←</button><button type="button" data-d="0,1" aria-label="Down">↓</button><button type="button" data-d="1,0" aria-label="Right">→</button></div><div id="s"><div id="clock" role="timer" aria-label="Time left">05:00</div><div id="pa"></div><div id="al" aria-live="polite"></div><div id="st"></div></div></div>
+<div id="veil" hidden><div id="dl" role="dialog" aria-modal="true" aria-labelledby="who"><p id="who"></p><p id="say"></p><p id="added"></p><div id="list"></div><div id="ops"></div></div></div>
+<div id="night" hidden><div id="nb"><h1>YOU WON</h1><p>Now, about those donations...</p><div id="nr"></div><div id="nc" aria-hidden="true"></div><div id="nt" aria-hidden="true"></div><div id="nk"></div><p id="nm" aria-live="polite"></p><button type="button" id="ng" hidden>[1] Enter parliament</button></div></div>
+<div id="fin" hidden><div id="fb"><p>Your legacy, according to the newspapers</p><h1 id="fh"></h1><div id="fl"></div><div id="ft" aria-hidden="true"></div><p id="fc"></p><p id="fr"></p><button type="button" id="fg"></button></div></div>
 <script>
-/* ============================================================
-   CENTRIST SIMULATOR
-   Part 1: shared helpers
-   Part 2: TWO ROOMS (the tutorial level)
-   Part 3: CHAPTER 1 (the park and the fundraising dinner)
-   Part 4: keyboard and buttons
-   ============================================================ */
+{
+/* ===== numbers to tune ===== */
+const PARK_SECONDS=300;                       // length of the campaign
+const TIME={base:90,sellout:70,scraps:15};    // seconds in parliament: everyone, per donor sold out to, per small donation
+const CONSCIENCE=10,HIT={easy:2,weak:3},MEETING=1e7;  // level 3: strength of your conscience, hits per reply, pay per meeting for a sellout
+const DRAFT={easy:8,honest:20},LOSS=2;        // seconds to draft each line, and votes lost for an honest one
+const PACE=160;                               // milliseconds per step when a key is held
+const PRESS=2/3;                               // journalist steps for each of yours in the park (1 = as fast as you)
 
-var mapEl=document.getElementById("map"),logEl=document.getElementById("log"),optsEl=document.getElementById("opts"),
-    hudEl=document.getElementById("hud"),timerEl=document.getElementById("timer"),
-titleEl=document.getElementById("title"),
-    popupEl=document.getElementById("popup"),popupText=document.getElementById("popup-text");
-var mode="tutorial"; // "tutorial" or "ch1"
+/* ===== level data ===== */
+const CONTENT={"tileDescriptions": {"pond": {"default": "Pond: Murky park water. A few ducks look at you with the cold indifference of swing voters.", "alternative": "Pond: Still water reflecting the sky. You dream of joining the blissfully ignorant duck."}, "plants": {"default": "Plants: Carefully trimmed to look natural without actually being wild.", "alternative": "Plants: Municipal shrubbery. Funded by a pilot scheme that lost its funding."}, "trees": {"default": "Trees: Mature park trees. You resist the urge to climb.", "alternative": "Trees: Leafy canopy. You kick a leaf. You imagine it is your opponent."}, "canapeTable": {"default": "Canape Table: A silver tray of tiny, expensive snacks. Essential campaign infrastructure.", "empty": "Canape Table: Crumbs and napkins. The refreshments have been thoroughly consulted."}, "tables": {"default": "Tables: Folding event tables. Draped in cloth to hide the cheap plastic underneath.", "alternative": "Tables: Reception tables. Waiting for someone to put something concrete on them."}}, "narrator": {"enterPark": "Welcome to the park. Our polling said the people don't know you. Time to press the flesh! Shake hands, but for the love of God, don't make any firm commitments. We have a fundraising dinner to get to next.", "parkOver2Minutes": "You've been lingering here for too long now. Nice that you like the public, but don't get used to it. Politics should be about more important things.", "allVotersSpokenTo": "Umm, where the fuck are you? The fundraising dinner is calling – real money lives behind closed doors, dummy.", "canape1": "Okay, good to refuel – but back to work. Donors don't write cheques for empty plates.", "canape2": "Stop stuffing your mouth. You're running for office, not competing in a catering endurance test.", "canape3plus": "STOP, YOU IDIOT. PEOPLE ARE LOOKING.", "last30Seconds": "We gotta get going. Finish up quick before democracy – or your press team – catches up to you."}, "voters": [{"id": "commuter", "name": "The Commuter", "topic": "Rail & Transport", "at": {"x": 36, "y": 7}, "questions": [{"prompt": "My train to work has been cancelled three times this week, and fares just went up again. What are you going to do about it?", "options": [{"type": "meaningful", "say": "We’ll bring the franchise back into public ownership and cap commuter fares immediately.", "reply": "Finally, someone talking sense. You’ve got my vote.", "alert": "WARNING: Populist rhetoric detected. Market Confidence -5. Party Whips displeased."}, {"type": "platitude", "say": "Transport is the lifeblood of our economy. That's why I have pledged... a commission... holistic, cross-party dialogue...", "aside": "as words leave your mouth, the life drifts from their eyes", "reply": "Wow, you sure are clever!", "alert": "EXCELLENT: Masterful triangulation. Fiscal Credibility +4."}]}, {"prompt": "What about the bus routes to the outer estates? They cut the night service last year.", "options": [{"type": "meaningful", "say": "We’ll fund a municipal bus network with guaranteed hourly night routes.", "reply": "That would genuinely save my job. Thank you.", "alert": "CRITICAL: Uncosted compassion! Donor Confidence -6."}, {"type": "platitude", "say": "I remember when my mother worked the late shift. As a bank CEO, she often attended late night dinners at the best restaurants in town...", "aside": "you can feel your relatable anecdote is really cutting through", "reply": "(Sighs and walks away)", "alert": "TEXTBOOK CENTRISM: Zero commitments made. Media Relations +3. Opinion with restaurant owners and bank CEOs +53%."}]}]}, {"id": "nurse", "name": "The Junior Nurse", "topic": "Healthcare", "at": {"x": 5, "y": 8}, "questions": [{"prompt": "Our ward is chronically understaffed and half the nurses are burning out. Will you raise pay to attract more staff?", "options": [{"type": "meaningful", "say": "Yes – we clapped for nurses as heroes during the pandemic. It's time to put action behind that gesture.", "reply": "If you actually do that, the whole hospital will back you.", "alert": "ALARM: Risky precedent set. Treasury Orthodoxy Index plummeting. Healthcare workforce hope and expectation reaching DANGEROUS levels. -39732720290 critical variable assessment levels."}, {"type": "platitude", "say": "Our nurses are heroes. We must work together to build a resilient healthcare framework for the future.", "reply": "[Is pushed aside by your comms director]", "alert": "WELL PLAYED: Empathy projected without budgetary impact. Party Confidence +19. Pharma donations incoming."}]}]}, {"id": "tenant", "name": "The Tenant", "topic": "Housing", "at": {"x": 1, "y": 18}, "questions": [{"prompt": "My landlord just raised my rent by 20% and I can't afford it, I'm afraid I'll be evicted and end up on the streets. Will you back rent controls?", "options": [{"type": "meaningful", "say": "Yes. Rent is a tax on ordinary working people, with knock effects for the whole of society. No-fault evictions are an injustice we will end.", "reply": "That means everything.", "alert": "PANIC: Property portfolio donors are hyperventilating! Reports of landlord militia groups are forming."}, {"type": "platitude", "say": "Everyone deserves a safe home. And I want to work with house-providers to improve your options.", "reply": "I really don't want to be homeless.", "alert": "IMPRESSIVE: Pivoting from 'landlord' to 'housing provider' earns credibility +42."}]}]}, {"id": "shopkeeper", "name": "The Small Shopkeeper", "topic": "High Street & Energy", "at": {"x": 22, "y": 6}, "questions": [{"prompt": "My energy bill tripled this year, and business rates are killing the high street. How do I stay open?", "options": [{"type": "meaningful", "say": "You won't need to worry about this anymore, friend. I am going to nationalise everything.", "reply": "Finally! That's a big weight off my mind!", "alert": "WARNING: Candidate is becoming dangerously based. Market Confidence -7000."}, {"type": "platitude", "say": "Small businesses are the backbone of this country. When I interned at my uncle's hedge fund, I bought and stripped apart dozens of small businesses...", "aside": "A cute dog walks by, distracting the voter from your charming anecdote", "reply": "Good boy.", "alert": "VIRAL CLIP WITH CUTE DOG boosts favorability with pet owners across demographics. Except lizard owners. Those people are weird."}]}]}, {"id": "parent", "name": "The Parent", "topic": "Childcare & Schools", "at": {"x": 17, "y": 13}, "questions": [{"prompt": "Nursery costs more than my mortgage, and my kid’s school roof has buckets catching rainwater. What’s the plan?", "options": [{"type": "meaningful", "say": "Universal funded childcare from nine months old and an emergency capital fund to fix school buildings.", "reply": "That would change our lives. Seriously.", "alert": "SYSTEM ERROR: Helping parents increase supply of 'next generation', increasing burden on local bus routes. Transport Department officials furious +1500%."}, {"type": "platitude", "say": "I see promising developments with AI as an exciting solution to the problem of so-called 'schools'...", "reply": "So the buckets stay until the economy grows?", "alert": "BRAVO: Tech futurist persona invoked. Clip circulating with +3% favourability on male-centered podcasts."}]}]}, {"id": "journalist", "name": "The Journalist", "topic": "Media", "at": {"x": 23, "y": 19}, "questions": [{"prompt": "You've spent twenty minutes talking about 'tough choices' and 'moving forward.' Name one concrete policy you will actually implement in your first hundred days.", "options": [{"type": "platitude", "say": "Our policy is clear: delivering a sensible, long-term plan that puts working families first while maintaining economic stability.", "reply": "That’s not a policy, that’s a bumper sticker. Readers will see straight through this.", "alert": "GAFFE: Cornered by basic follow-up! Consider banning the media? Media Relations -60. Public Approval -14."}, {"type": "meaningful", "say": "Day one: we cap commuter rail fares and restore public sector pay.", "reply": "And yet you're also promising to cut taxes, not increase borrowing...", "alert": "WARNING: Previous statements being unfairly weaponised promises made in the moment. Scrutiny tanking relationships with the Treasury."}]}, {"prompt": "Your campaign is taking substantial donations from private healthcare and property firms. How can voters trust you won't serve their interests?", "options": [{"type": "platitude", "say": "We welcome support from all sectors of society who share our vision for a modern, dynamic economy.", "reply": "So they're buying access, and you're calling it 'vision.' Good headline, thanks.", "alert": "DISASTER: Evasion backfired! Public Approval -25."}, {"type": "meaningful", "say": "I am not accepting corporation donations and will ban corporate lobbyists in the first 30 days.", "reply": "Bold pledge. But your press office announced you're attending a fundraising dinner right after this meet-and-greet?", "alert": "CATASTROPHE: Hostile media environment undermining trust between public servants and entrepreneurs. Risk to democratic way of life +43."}]}]}], "ambientVoters": [{"x": 10, "y": 8}, {"x": 8, "y": 12}, {"x": 3, "y": 15}], "donors": [{"id": "developer", "name": "The Property Developer", "at": {"x": 50, "y": 12}, "questions": [{"prompt": "This talk of social housing requirements... we're worried about the cost implications.", "options": [{"type": "platitude", "say": "We value constructive dialogue with developers to ensure balanced, community-led housing outcomes.", "reply": "Hmm. 'Community-led' sounds awfully slow. I’ll hold off on writing a cheque.", "alert": "MISSED OPPORTUNITY: Donor unconvinced of your flexibility. Funds +£3."}, {"type": "promiseEverything", "say": "Consider the red tape shredded. Affordable housing quotas will be entirely 'voluntary' under our watch.", "reply": "Music to my ears. Put me down for £100,000. And buds will throw in the same.", "alert": "EXCELLENT: Public assets leveraged for campaign cash! Funds +£1,000,000. Donor Confidence +43."}]}]}, {"id": "healthcare", "name": "The Private Healthcare Executive", "at": {"x": 58, "y": 17}, "questions": [{"prompt": "Patient outcomes....", "aside": "You tune him out. The canapes look better than last time. Much better.", "options": [{"type": "platitude", "say": "We believe in utilising every tool in the box...", "reply": "Thank you for your time. Let's talk again soon.", "alert": "LUKEWARM: Donor requires firmer enthusiasm for privatisation. Funds +£1,000."}, {"type": "promiseEverything", "say": "I'm very excited about expanding private contracts. Polls well.", "reply": "Now that’s bold leadership! My board will max out our donation today.", "alert": "BRILLIANT: NHS budget pre-allocated to friends! Funds £1,000,000. Potential post-politics career aspects increase +15%."}]}]}, {"id": "tech", "name": "The Tech & AI Lobbyist", "at": {"x": 58, "y": 20}, "questions": [{"prompt": "We can be an AI superpower, so long as heavy-handed data privacy or copyright laws don't strangle innovation in the crib.", "options": [{"type": "platitude", "say": "We want to harness the power of technology while ensuring robust ethical guardrails for all citizens.", "reply": "'Guardrails' is a dirty word in Silicon Valley. We’ll back your opponent instead.", "alert": "BLUNDER: 'Ethics' mentioned in front of a tech lobbyist. Donor Confidence -52."}, {"type": "promiseEverything", "say": "Grok, give me an epic roast of China.", "aside": "Quietly to your phone", "reply": "Epic!", "replyAside": "Noticeably concerned about your clear AI psychosis", "alert": "VISIONARY: Citizen privacy monetised! Funds +£15,000,000. Support by bots online boosts your campaign message +52."}]}]}]};
+const PARK_ROWS=`##################################################################
+#ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss#
+#sssddssddssddssddssddssddssddssddssddssssssssssddssddssddssddsss#
+#ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss#
+#kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssskkkkkkkkkkkkkkkkkkkkk#
+#gg.ggggggggggggggggggggtg.ggggggggggtghkssskyyyyyyyyyyyyyyyyyyyy#
+#ggpppppppppppggggtggg.gggggggggtgggggghkslskyytyyyyyyyyyyyyyytyy#
+#gggggggggggppigbg.gggggggggggggggggggghkssskyyyyyyyyyyyyyyyyyyyy#
+#gggggggggggpp.tggggggggggggggggggggg.ghkslskyyBBBBBBBBBBBBBBBByy#
+#ggggggggg.gppggggggggggggggggggg.ggggghkssskyyBffffffffffffffByy#
+#ggggg.gggggppggggggggggggggi.ggggggggghkslskyyBffffffffffffffByy#
+#g.tggggggtgppppppppppppppppggggggggggghkssskyyBffffffffffffffByy#
+#gggggggggggggggggggg.bgggppggggggggggghkslskyyBffffffffffffffByt#
+#gggggggggggggggt.ggggggggppggggggggtgghkssskyyBffffffffffffffByy#
+#gggggggggggg.ggggggggtgggppgggggggg.gghkssskyyBffffffffffffffByy#
+#gggggtgg.ggggggggggggggggppgggb.ggggigpkxxxkyyBfffoffffoffffoByy#
+#gggg.ggggggggggggggggggggpppppppppppppppsssppp+ffffffffffffffByy#
+#.tggggwwwwwwwgggggggggg.ggggggggggggigpkxxxkyyBffffffffffffffByy#
+#gggwwwwwwwwwwwwwggg.gggggggggggggggggghkssskyyBffffffffffffffByt#
+#ggwwwwwwwwwwwwwwwggggggggggggggggggggghkssskyyBfffcffffcffffcByy#
+#gggwwwwwwwwwwwwwgggggggggggtgggggg.ggghkslskyyBffffffffffffffByy#
+#ggggggwwwwwwwggggggggggggggggg.ggggggghkssskyyBBBBBBBBBBBBBBBByy#
+#ggg.gggggggggggggggggggggg.ggggggggggghkslskyytyyyyyyyyyyyyyytyy#
+#gggggggggggggggggggggg.tggggggtggggggghkssskyyyyyyyyyyyyyyyyyyyy#
+##################################################################`.split('\n');
+const G='#cfe3b4',S='#d5d3cb',Y='#e9e6dc',I='#d6ece4',W='#2b7a6b';
+const PARK_TILES={'#':['','','#56704f'],g:['','',G],'.':['.','#9dbb7e',G],t:['♣','#2f7a3d',G],p:['','','#efdfb4'],w:['~','#a9d5ea','#6fb0d2'],s:['','',S],d:['-','#fff',S],l:['|','#fff',S],k:['','','#b3b0a6'],h:['','','#6da05c'],y:['','',Y],B:['','',W],W:['▒','#7fb8ab',W],f:['.','#a3cbbf',I],o:['O',W,I],c:['C',W,I],'+':['+','#fff',W],x:['=','#fff',S],b:['=','#8a6a3a',G],i:['i','#6b6f66',G]};
+const PARK_LABELS=[[18,9,'THE PARK','#4d6b3f'],[4,1,'HIGH STREET','#77746a'],[50,10,'FUNDRAISING','#1c5449'],[52,11,'DINNER','#1c5449'],[50,14,'VIP ONLY','#1c5449']];
+const GLYPH={commuter:'C',nurse:'N',tenant:'T',shopkeeper:'K',parent:'P',journalist:'J'};
+const HALL_ROWS=`                                                         
+                                                         
+                                                         
+                                    ###########          
+                                    #.........#          
+                                #####.........#          
+                                #.............#          
+                                #.....bbbbb...#          
+                  ###############.............#####      
+                  #...............................#      
+                  #........................O......#      
+       ############..############.............##..#      
+       #..........#..#          ################..#      
+       #..ooooo...#..##                        #..#      
+       #..=====.......#                        #..#      
+       #..............#                        #..#      
+       #..........##..########                 #..#      
+       #..........##..#......#                 #..#      
+       #####......##....bbbb.####           ####..###### 
+         #........##............#           #..........# 
+         #....#########.........#           #..........# 
+         #..###       ########..#           #..ooooo...# 
+         #..#                #..#########   #..=====...# 
+         #..#                #..........#   #..........# 
+  ########..##               #.ttttttt..#   #..........# 
+  #..........#               #..........#   #..........# 
+  #..........#               #..........#############..# 
+  #.ooooo....###             #..O...O.......#       #..# 
+  #.=====......#             #..............#       #..# 
+  #............#          ####.....#######..#       #..# 
+  #............############........#     #..#       #..# 
+  #.....#####..##.............######     #..#       #..# 
+  #.....#   #..##..ooooo.....##          #..#       #..# 
+  ###..##   #......=====.....#        ####..#########..# 
+    #..#    #..............###        #.............#..# 
+    #..#    #####..........#      #####.ttttttttt...#..# 
+  ###..###      #..........#      #.................#..# 
+  #......#      ########..##      #....................# 
+  #......#####         #..#       #..##...O...O........# 
+  #.bbbbbbb..#         #..#       #..##.............#### 
+  #..........#        ##..#########..######.........#    
+  #..........#        #...........#..#    #......O..#    
+  #.bbbbbb...##########...........#..#    ###########    
+  #..................................#                   
+  #..................................#                   
+  #.bbbbb....#######..I........I..###################### 
+  ############     #..............####.................# 
+                ####................##..nnnnnnn.nnnnn..# 
+                #.....I........I....##..nnnnnnn.nnnnn..# 
+    #############...................##.................# 
+  ###..........##..#.........#####..........=====....Q.# 
+  #............##..#.........#   #.....................# 
+  #......p.....##..###########   #####.................# 
+  #..====..........#                 #..mmmmmmm.mmmmm..# 
+  #...o............#                 #..mmmmmmm.mmmmm..# 
+  #............#####                 #.................# 
+  ##############                     ################### 
+                                                         `.split('\n'),F='#25233a';
+const HALL_TILES={' ':['','','#1b1a2b'],'#':['','','#7a4a2e'],'.':['.','#45425f',F],'+':['+','#dfe4fb',F],'D':['+','#1b1a2b','#d9a441'],'=':['▓','#96603c',F],'o':['o','#8a86ad',F],'n':['■','#3a3754',F],'m':['■','#dfe4fb',F],'b':['▤','#96603c',F],'t':['▒','#96603c',F],'O':['O','#96603c',F],'I':['I','#a9a7cc',F],'Q':['&','#dfe4fb',F],'p':['%','#e0574a',F]};
+const HALL_LABELS=[[4, 49, "YOUR OFFICE"], [20, 47, "CENTRAL LOBBY"], [37, 45, "THE CHAMBER"], [4, 44, "LIBRARY"], [40, 36, "MEMBERS' BAR"], [16, 30, "COMMITTEE 2"], [3, 30, "COMMITTEE 1"], [32, 22, "TEA ROOM"], [45, 25, "COMMITTEE 4"], [7, 11, "COMMITTEE 3"], [36, 3, "THE ATTIC"], [23, 19, "CLOAKS"]];
+const N=(()=>{const Z=(g,x,y,c,n,t,r,h,w)=>({g,x,y,c,n,t,r,h,w}),B='#2f7fc4',G='#d9553f',V='#2f8a4e',X='#000';
+return [
+Z('A',11,51,B,'Chief of staff','“The bill they’ll remember you for. It just needs something in it.”',['Let’s start with our values.','“This government believes in the future.”','This government believes in the future.',6],['I made real promises. That means real action.','Free school meals','“Do you know how this polls with people who have already eaten?”']),
+Z('S',20,35,B,'Permanent secretary','“Might I suggest a direction of travel, rather than a destination?”',['A direction of travel. Now that’s leadership.','“We are travelling in the right direction.”','Postpone targets',6],['I’d like to arrive somewhere.','Set legal targets','“This is the beginning of the end.”']),
+Z('£',5,31,B,'The Treasury','“The public expects us to live within our means.”',['Tough choices, fairly shared.','“Fiscal prudence!”','Cut public spending',9],['Those with the broadest shoulders...','Tax second homes','“The middle classes will riot.”']),
+Z('W',48,24,'#7b4bb0','Party whip','“The backbenches want something that brings people together.”',['Working together, moving forward.','“Everyone will move forward, in their own time.”','Tax credits for internships',7],['Take money out of politics.','Publicly fund election campaigns','“I’ll get started on the paperwork...”']),
+Z('L',28,46,G,'Property lobbyist','“We all want homes. We just need government to get out of the way.”',['Let’s unlock growth.','The distant sound of luxury apartments being built fills the halls.','Deregulate developers',14],['The scandal of soaring rents is coming to an end, now.','Cap rents','“The housing market won’t take this!”'],1),
+Z('L',47,37,G,'Consultancy','“Vision is nothing without delivery. We’ve prepared a deck.”',['Partnership is how we deliver.','“Delivery will be delivered by a delivery partner.”','Outsource everything',18],['Time to back frontline workers!','Hire nurses, not consultants','“And who is going to calculate the cost for this?”'],1),
+Z('C',38,26,V,'Child poverty campaigner','“Four million children. It would only take one line.”',['I really admire your passion.','“Your passion has been noted.”','Commission a review',4],['Then let’s write it.','Abolish child poverty','“Abolish? We tested ‘reduce’ and focus groups found it aggressive.”']),
+Z('C',4,37,V,'Housing campaigner','“People are sleeping outside this building.”',['We’re all on the same side here.','“We are on a journey towards homes.”','Launch a multi-partner housing strategy',4],['Then we’d better build some homes.','Build council homes','“Just wait until you hear the backlash on lunchtime radio...”']),
+Z('?',44,5,X,'A shadowy figure','“I represent someone who prefers not to be named. He is called Diabolical Billionaire. He would like the sea.”',['We’re open for business.','“We welcome investment in our sea.”','Sell the sea',30],['He can have a tax bill.','Tax billionaires','“He owns two newspapers and the polling company. Guess how we’re polling.”']),
+Z('?',25,20,X,'A shadowy figure','“Off the record. What’s the bill actually for?”',['Off the record? How would you like a job...','“We’re proud to announce our new director of comms!”','We welcome talent inside politics',5],['Same as on the record: people.','Protect press freedom','“You’re helping the media. On purpose.”'])]})();
 
-/* ---------- Part 1: shared helpers ---------- */
-function clearLog(){logEl.innerHTML=""}
-function add(text,cls){
-  var d=document.createElement("div");
-  if(cls)d.className=cls;
-  d.textContent=text;
-  logEl.appendChild(d);
-  logEl.scrollTop=logEl.scrollHeight;
+// Level 3 has five floors. Staff: letter, name, x, y, then their rounds: direction, from, to, and how many of your steps they take per move
+const FLOORS=[{"rows": ["#########################################", "##1111#1111#1111#1111#1111#1111#1111#11##", "#♣................#.....................#", "#...▒▒▒▒▒▒▒.......#.....▒▒▒▒▒▒▒C▒▒......#", "#.................#.....................#", "#.................#.....................#", "#.................+.....................#", "#.................+....oOo...oOo........#", "#.................+.....................#", "#.................#.....................#", "#.................#....oOo...oOo......^^#", "#.▬▬▬▬▬▬..........#.................^^^^#", "#.................#...............^^^^^^#", "#########################################"], "labels": [[9, 0, " LEVEL 1: LOBBY & CAFE ", "#ffffff", "#8f2f22"], [34, 9, "STAIRS", "#2a2438", "#d9d6f0"]], "start": [8, 12], "staff": [["R", "Receptionist", 7, 5], ["b", "Barista", 27, 6, "y", 4, 12, 1]]},
+{"rows": ["#########################################", "##2222#2222#2222#2222#2222#2222#2222#22##", "#............#.............#............#", "#............+.............#..........^^#", "#............+...≡≡...≡≡...#..≡≡....^^^^#", "#............+...o....o....#..o...^^^^^^#", "#......≡≡....#.............#............#", "#......o.....#...≡≡...≡≡...#............#", "#............#...o....o....#............#", "#............#.............+............#", "#............#...≡≡...≡≡...+............#", "#............#...o....o....+............#", "#............#.............#...........♣#", "#########################################"], "labels": [[13, 0, " LEVEL 2: TECH ", "#ffffff", "#8f2f22"], [34, 6, "STAIRS", "#2a2438", "#d9d6f0"]], "start": [3, 11], "staff": [["d", "Developer", 11, 3, "y", 2, 12, 1], ["P", "Project lead", 25, 6, "y", 2, 12, 1]]},
+{"rows": ["#########################################", "##3333#3333#3333#3333#3333#3333#3333#33##", "#............▦▦............▦▦...........#", "#............▦▦............▦▦...........#", "#............▦▦............▦▦...........#", "#.....▦▦.....▦▦.....▦▦.....▦▦...........#", "#.....▦▦.....▦▦.....▦▦.....▦▦...........#", "#.....▦▦.....▦▦.....▦▦.....▦▦...........#", "#.....▦▦.....▦▦.....▦▦.....▦▦...........#", "#.....▦▦.....▦▦.....▦▦.....▦▦...........#", "#.....▦▦............▦▦................^^#", "#.....▦▦............▦▦..............^^^^#", "#.....▦▦............▦▦............^^^^^^#", "#########################################"], "labels": [[13, 0, " LEVEL 3: DATA ", "#ffffff", "#8f2f22"], [34, 9, "STAIRS", "#2a2438", "#d9d6f0"]], "start": [3, 12], "staff": [["a", "Data analyst", 10, 6, "y", 2, 12, 1], ["g", "Security guard", 24, 9, "y", 2, 12, 1]]},
+{"rows": ["#########################################", "##4444#4444#4444#4444#4444#4444#4444#44##", "#♣............#..............#..........#", "#.............#..............+..........#", "#.....▬▬▬▬....#..............+..........#", "#.............#....oooooo....+..........#", "#.............#....======....#..........#", "#.............#....======....#..........#", "#.............#....oooooo....#..........#", "#.............+..............#.......^^.#", "#.....▬▬▬▬....+..............#.....^^^^.#", "#.............+..............#...^^^^^^.#", "#.............#..............#.........♣#", "#########################################"], "labels": [[12, 0, " LEVEL 4: PEOPLE ", "#ffffff", "#8f2f22"], [33, 12, "STAIRS", "#2a2438", "#d9d6f0"]], "start": [3, 7], "staff": [["h", "Huddle regular", 12, 7, "y", 2, 12, 1], ["H", "People manager", 21, 10, "x", 15, 28, 1]]},
+{"rows": ["#########################################", "##4444#4444#4444#4444#4444#4444#4444#44##", "#...................#♣.................♣#", "#..▬▬▬▬▬............#...................#", "#...................#...................#", "#...................#...................#", "#...................+...................#", "#...................+...................#", "#...................+.......≡≡≡≡≡≡≡.....#", "#...................#...................#", "#...................#...................#", "#..▬▬▬▬▬............#...................#", "#...................#♣.................♣#", "#########################################"], "labels": [[10, 0, " LEVEL 5: EXECUTIVE ", "#ffffff", "#8f2f22"], [25, 2, "CEO'S OFFICE", "#2a2438", "#d9d6f0"]], "start": [2, 7], "staff": [["l", "Lawyer", 16, 4, "y", 2, 12, 1], ["E", "The CEO", 31, 6]]}];
+const ATLAS_TILES={"#": ["", "#e8604c", "#e8604c"], ".": [".", "#b9b4da", "#d9d6f0"], "+": ["+", "#2a2438", "#d9d6f0"], "D": ["‖", "#2a2438", "#e8604c"], "^": ["^", "#2a2438", "#ffd866"], "o": ["o", "#8a7fc0", "#d9d6f0"], "≡": ["≡", "#d4452f", "#d9d6f0"], "=": ["▓", "#d4452f", "#d9d6f0"], "▒": ["▒", "#d4452f", "#d9d6f0"], "▬": ["▬", "#d4452f", "#d9d6f0"], "♣": ["♣", "#2f7d32", "#d9d6f0"], "▦": ["▦", "#4a3f7a", "#d9d6f0"], "C": ["C", "#2a2438", "#d9d6f0"], "O": ["O", "#d4452f", "#d9d6f0"], "1": ["", "#a9d3f0", "#a9d3f0"], "2": ["", "#7fa9dd", "#7fa9dd"], "3": ["", "#4f63ad", "#4f63ad"], "4": ["", "#2b2a63", "#2b2a63"], "*": ["·", "#ffffff", "#3b4283"], "~": ["~", "#ffffff", "#93bfe6"], "|": ["|", "#e8604c", "#2b2a63"], ",": ["", "#5c8a4a", "#5c8a4a"]};
+const ATLAS_DESC={"D": ["The front doors. The building has your badge now. You are not leaving."], "≡": ["Desk: A hot desk nobody is allowed to personalise.", "Desk: The monitor shows 4,000 unread emails and a stock photo of a sunset."], "=": ["Boardroom table: Seats twelve. Has never reached a decision."], "▒": ["Counter: Laminate. Somewhere behind it a visitor pass is being printed."], "▬": ["Sofa: Built to be sat on for forty minutes and remembered by no one."], "♣": ["Plant: A fern on a facilities contract. It is thriving more than the staff."], "▦": ["Server rack: Blinking lights. It has been a bit flaky since 2019."], "C": ["Coffee machine: Out of order. A laminated note blames the previous note."], "O": ["Cafe table: A tiny round table for a meeting that should have been an email."]};
+// Level 3 script. Honest: policy -> [voter, letter, what they say, what the political advisor says]
+const THANKS={
+'Set legal targets':['Commuter','C','“My train was on time! I rang my mum from the platform!”','“Do you realise they’ll expect this every day now?”'],
+'Publicly fund election campaigns':['Commuter','C','“Nobody’s rung me for a donation all year! I had my tea in peace!”','“I had to make my own dinner last night.”'],
+'Hire nurses, not consultants':['Nurse','N','“We’ve got a full team! I had a lunch break! I sat down for it!”','“Nurses keep smiling at us. Officials don’t know where to look.”'],
+'Cap rents':['Tenant','T','“I’ve painted the kitchen yellow! I’m staying!”','“They’re coming to public meetings now. They’ve read the agenda.”'],
+'Build council homes':['Tenant','T','“I’ve got my own front door! I’ve opened it about forty times!”','“Now they all want one. Do you know how many forms that is?”'],
+'Free school meals':['Parent','P','“Free school meals really takes the stress off us. Thank you!”','“I can’t say there’s no such thing as a free lunch anymore...”'],
+'Abolish child poverty':['Parent','P','“You did it. You actually did it! Can I hug you?”','“We’ve pledged to end child poverty for thirty years. What do we pledge now?”'],
+'Tax second homes':['Shopkeeper','K','“There are lights on all winter! I’ve hired two people!”','“Our donors have had to sell their cottages. To ‘people’ who live there.”'],
+'Tax billionaires':['Shopkeeper','K','“They’ve fixed the library roof! And he paid for it! He’s furious!”','“He’s cancelled the yacht. Yacht builders vote too, you know.”'],
+'Protect press freedom':['Journalist','J','“I’ve got no difficult questions for you. It’s horrible!”','“They printed what you did. Accurately. We have no strategy for that.”']};
+const TRIED=['“Mine got stuck in committee. But I saw you try! Nobody tries!”','“Please stop trying.”'],LEAVING='“Where are you going? They’ve started asking for things. Who’s going to tell them no?”';
+// Each person: [they say, your conscience asks, starred reply, weaker reply]
+const CHATTER={R:['','Visitor. Is that all you are now?','It’s only a badge.','I’ve been called worse.'],
+b:['“You put the minimum wage up by 4p. I framed the payslip.”','Was 4p really the best you could do?','It was fully costed.','It was nearly 5p.'],
+d:['“Is it really you? My dad hated you. He can’t remember why.”','Why did he hate you?','If he can’t remember, it can’t matter.','I could give him a list.'],
+h:['“We’re between meetings. This is the meeting about that.”','Is this what you went into politics for?','It’s a portfolio career.','There might be biscuits.'],
+P:['“Don’t ask me what Atlas is. I’m only the lead.”','Shouldn’t somebody know what it is?','I’m sure somebody does.','I won’t ask if he won’t.'],
+a:['“I voted for you. I’d gone in to get out of the rain.”','Did you do right by them?','They stayed dry.','I did some of it.'],
+g:['“I can’t let you near the servers. They get nervous.”','What have they got to be nervous about?','New technology is always sensitive.','Probably me.'],
+H:['“We’re like a family here. That’s why nobody has a contract.”','Didn’t you promise to fix that?','I promised to look at it.','It got stuck in committee.'],
+l:['“I can’t comment. That’s my full legal opinion.”','Shouldn’t that worry you?','It’s very professional.','It’s worrying me a bit.']};
+const HINTS={R:['“Atlas printed your badge last week. It knew you’d say yes.”','How did it know?','Good planning.','I have one of those faces.'],
+b:['“Last flat white! Atlas does the coffee from Monday.”','What happens to her on Monday?','New opportunities.','She’ll love the free time.'],
+d:['“It doesn’t replace people. It just stops needing to ask them.”','Isn’t asking people the whole idea?','It’s about efficiency.','Let’s not get bogged down in ideas.'],
+h:['“We don’t say surveillance. We say attentive.”','Is it listening to us now?','It’s nice to be listened to.','I’ve got nothing to hide that isn’t already sealed.'],
+P:['“It needs its own power station. And the valley next to it.”','Doesn’t somebody live in that valley?','Not by the time we launch.','They’ll have a lovely view of progress.'],
+a:['“We know what the whole country had for breakfast. Nobody told us. That’s the clever part.”','Did anyone agree to that?','It was in the terms and conditions.','I had toast. I don’t mind who knows.'],
+g:['“Atlas opens the doors now. I just stand near them.”','What is he for, then?','Reassurance.','He looks happy enough.'],
+H:['“We’re not letting anyone go. Atlas is letting them go.”','Who do they complain to?','There’s a form.','Atlas reads the complaints.'],
+l:['“It isn’t illegal until somebody understands it.”','Do you understand it?','I’ve read the summary.','I’ve read the title of the summary.']};
+// The CEO scenes. Say: [CEO, starred reply, CEO answers, other reply, CEO answers]. Mind: your conscience interrupts.
+const OFFER=[
+{say:'“Sit down, sit down. Water? It’s local. It’s the last of it.”',a:['Lovely, thank you.','“Sip it.”'],b:['The last of it?','“We’ll come to that.”']},
+{say:'“We’d love you as our sustainability spokesperson.”',a:['Sustainability has always been close to my heart.','“Our data centres use slightly more water than Belgium. We need someone to say that warmly.”'],b:['What’s the catch?','“Our data centres use slightly more water than Belgium. We need someone to say that warmly.”']},
+{mind:'Slightly more than Belgium?',a:'Belgium is quite small.',b:'I’m sure there’s a chart.'},
+{say:'“You’d be the face of the lake.”',a:['I’ve always loved lakes.','“You’d have loved this one.”'],b:['There’s a lake?','“There was.”']},
+{say:'“The locals are upset. They keep using words like ‘thirsty’.”',a:['We need to meet people where they are.','“That’s exactly the kind of nothing we’re after.”'],b:['Can’t we give them the water back?','“We looked into it. It’s hot now.”']},
+{mind:'You used to be on their side.',a:'I still am. From a distance.',b:'I can help them from in here.'},
+{say:'“Three days a year. Seven figures. A nice photo of you by some reeds.”',a:['It’s important to be in the room to effect change.','“It’s a lovely room.”'],b:['Are the reeds real?','“They will be in the photo.”']},
+{say:'“So. Are you in?”',a:['I’d be honoured to raise awareness.','“Wonderful. Not too much of it.”'],b:['I need to think about it.','“You signed on the way in. It wasn’t a visitors’ book.”']}];
+const ATLASDEAL=[
+{say:'“At last! We’ve got your bill framed in the lobby.”',a:['I’m proud of what we achieved together.','“So are we. We wrote most of it.”'],b:['Which part of it?','“The gaps, mainly.”']},
+{say:'“There are a few regulations in the way. You’ll recognise them. You wrote some.”',a:['I’ll talk to my old department.','“They’ve kept your coat.”'],b:['They were there for a reason.','“And now there’s a better reason not to have them.”']},
+{mind:'You could still say no.',a:'Someone sensible has to be in the room.',b:'I’ll say no next time.'},
+{say:'“Atlas has to be in every school, hospital and home by spring.”',a:['We should call that a rollout.','“This is why we hired you.”'],b:['What does it do in people’s homes?','“It cares. Continuously.”']},
+{say:'“There’ll be some job losses.”',a:['A transition.','“Beautiful. A transition.”'],b:['How many?','“It’s quicker to count who’s left.”']},
+{say:'“Some people might object.”',a:['We’ll hold a consultation.','“Lovely. Atlas has already filled in their answers.”'],b:['They have a right to.','“That’s on the list of regulations.”']},
+{mind:'Do you remember the nurse in the park?',a:'I remember the photo.',b:'I don’t remember her name.'},
+{say:'“Do you want to know what Atlas actually is?”',a:['I don’t need the detail.','“Perfect answer.”'],b:['Yes.','“Good instinct. We’ll help you with that.”']},
+{say:'“Then welcome to Atlas. You started last Tuesday.”',a:['Delighted to have started.','“You’ve been marvellous.”'],b:['I haven’t signed anything.','“Atlas signed for you. It has lovely handwriting.”']}];
+// Final screen: what happened because of each line on the bill -> [honest line, starred line]. Same order as the people in parliament.
+const RECORD=[['Every child gets a free school lunch.','The government still believes in the future. It hasn’t started yet.'],
+['Ministers have to hit their targets, by law.','The targets were postponed. Nobody remembers what they were.'],
+['Empty second homes have families living in them.','Public spending was cut. The library is now a car park.'],
+['Donors can’t buy elections any more.','Companies get a tax credit for not paying interns.'],
+['Rents came down.','Developers built 14 luxury towers. Nobody lives in them.'],
+['Hospitals have enough nurses.','Everything was outsourced, including the apology.'],
+['No child is growing up in poverty.','There is a 900-page review of child poverty. There is still child poverty.'],
+['100,000 families moved into council homes.','There is a housing strategy. There are no houses.'],
+['A billionaire paid his taxes.','A billionaire owns the sea. Swimming costs £12.'],
+['Journalists can ask leaders anything.','The journalist who was investigating you now works for you.']];
+const VERDICT={honest:{title:'FAILURE',col:'#ff6b5c',job:'You went home to the people you helped.',sum:'That’s why they call you a failure.',again:'Try again, sensibly'},
+quit:{title:'UNRELIABLE',col:'#ff6b5c',job:'You were offered a fortune by Project Atlas, and walked out.',sum:'Then your conscience won.',again:'Try again, with less conscience'},
+middling:{title:'SENSIBLE',col:'#d9cdb4',job:'You became the face of a lake that isn’t there any more.',sum:'That’s how nothing changes.',again:'Have another go, subject to consultation'},
+sellout:{title:'SUCCESS',col:'#7fd6a8',job:'You helped launch Project Atlas. You never asked what it was.',sum:'That’s how you succeed in politics.',again:'Do it all again'}};
+
+/* ===== shared engine ===== */
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const mp=$('mp'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let L,P,cast,talk,armed,left,last,running,paused,over,steps,queue=[],seats=[],held,pace;
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const words=s=>{const n=['no','one','two','three','four','five'],m=Math.floor(s/60),r=s%60;return n[m]+(m===1?' minute':' minutes')+(r?' '+r+' seconds':'')};
+const at=(x,y)=>cast.find(n=>n.x===x&&n.y===y),solid=(x,y)=>L.solid.includes(L.rows[y][x]),pos=(e,x,y)=>e.style.transform=`translate(calc(var(--u)*${x*.6}),calc(var(--u)*${y*1.18}))`;
+let me;
+function load(level){
+  L=level;document.body.className=L.cls;mp.replaceChildren();mp.style.width=`calc(var(--u)*${L.rows[0].length*.6})`;seats=[];
+  L.rows.forEach((r,y)=>{const d=el('div');[...r].forEach((c,x)=>{let [g,f,b]=L.tiles[c];for(const [a,l,s,col,bg] of L.labels)if(l===y&&x>=a&&x<a+s.length){g=s[x-a]===' '?'':s[x-a];f=col||'#e6e8f8';if(c==='#')b=bg||'#54301c'}const i=el('i',g,g==='♣'?'leaf':'');i.style.color=f;i.style.background=b;if(c==='m'&&L.cls==='hall')seats.push(i);d.appendChild(i)});mp.appendChild(d)});
+  cast=L.people();cast.forEach(n=>{n.e=el('span',n.g,'pp');mp.appendChild(n.e)});
+  me=el('span','@','pp');me.style.cssText='background:#ffd84a;color:#000';mp.appendChild(me);
+  P={x:L.start[0],y:L.start[1]};talk=over=running=paused=false;steps=0;queue=[];last=Date.now();$('al').replaceChildren();$('st').replaceChildren();$('clock').classList.remove('hit');
 }
-function say(text){clearLog();if(text)add(text)}
-function addNpc(lines){
-  var d=document.createElement("div");
-  d.className="npc";
-  lines.forEach(function(l){
-    var p=document.createElement("div");
-    p.textContent=l.text;
-    if(l.cls)p.className=l.cls;
-    d.appendChild(p);
-  });
-  logEl.appendChild(d);
-  logEl.scrollTop=logEl.scrollHeight;
+// Phones can enlarge text without enlarging boxes. Measure by how much, so the map can cancel it out.
+function sizeUp(){const t=el('span','0'.repeat(20));t.style.cssText='position:absolute;visibility:hidden;white-space:pre;font-size:100px;line-height:1';document.body.append(t);const z=t.getBoundingClientRect().width/1200;t.style.fontFamily='inherit';t.textContent='♣'.repeat(20);const leaf=t.getBoundingClientRect().width/1200/z;t.remove();const S=document.documentElement.style;S.setProperty('--z',z>1.04?z:1);S.setProperty('--leaf',leaf>1.05?1/leaf:1);S.setProperty('--d',Math.min(1,1.6/z));S.setProperty('--r',Math.min(1.3,Math.max(1,z)))}
+function cam(){const v=$('v'),w=mp.getBoundingClientRect().width/L.rows[0].length,k=(p,c,view,n)=>n*c<=view?(view-n*c)/2:-Math.max(0,Math.min(n*c-view,(p+.5)*c-view/2));mp.style.transform=`translate(${k(P.x,w,v.clientWidth,L.rows[0].length)}px,${k(P.y,w*1.18/.6,v.clientHeight,L.rows.length)}px)`}
+function draw(){pos(me,P.x,P.y);cast.forEach(n=>{pos(n.e,n.x,n.y);n.e.style.background=n.d?'var(--gone)':n.c;n.e.style.color=n.d?'var(--gonet)':n.f||'#fff';n.e.style.boxShadow=n.c==='#000'&&!n.d?'inset 0 0 0 1px #c3cdfa':'none'});L.draw();cam()}
+function clock(){$('clock').textContent=fmt(left);$('clock').classList.toggle('low',left<=30)}
+// box({who,say,added,tone,list,opts:[[text,action,recommended]],cls,pause})
+function box(o){
+  halt();talk=true;paused=!!o.pause;$('veil').className=o.cls||'';$('veil').hidden=false;
+  $('who').textContent=o.who||'';$('who').hidden=!o.who;$('say').textContent=o.say||'';$('say').hidden=!o.say;$('added').textContent=o.added||'';$('added').hidden=!o.added;$('added').className=o.tone||'';
+  $('list').replaceChildren(...(o.list||[]).map(([a,b,c])=>{const d=el('div');d.append(el('span',a),el('span',b,c));return d}));$('list').hidden=!o.list;
+  $('ops').replaceChildren(...o.opts.map(([t,f,rec],i)=>{const b=el('button',null,rec?'rec':'');b.type='button';if(rec)b.append(el('small','★ Recommended'));b.append('['+(i+1)+'] '+t);b.onclick=()=>{if(!armed)return;if(o.count){asked++;if(rec)followed++}$('veil').hidden=true;talk=paused=false;f();if(!talk&&queue.length)box(queue.shift());draw();if(!talk)$('v').focus({preventScroll:true})};return b}));
+  // Ignore keys and clicks for a moment, so walking into someone can't pick an answer.
+  const arm=()=>{$('ops').className='wait';setTimeout(()=>{armed=true;$('ops').className=''},450)};armed=false;
+  if(o.typed){$('ops').className='off';typeOut([$('say'),...(o.added?[$('added')]:[]),...$('list').querySelectorAll('div>span')],arm)}else arm();$('dl').scrollTop=0;
+  if(document.activeElement)document.activeElement.blur();
 }
-function clearOpts(){optsEl.innerHTML=""}
-function showOptions(labels,onPick){
-  clearOpts();
-  labels.forEach(function(label,i){
-    var b=document.createElement("button");
-    b.textContent=label;
-    b.onclick=function(){onPick(i)};
-    optsEl.appendChild(b);
-  });
+// Type text out quickly, keeping its space so nothing jumps. Any key or click finishes it.
+let typing=null,asked=0,followed=0;
+function typeOut(els,done){const all=els.map(e=>({e,t:e.textContent}));let timer,i=0,c=0;
+  const end=()=>{clearInterval(timer);typing=null;all.forEach(x=>x.e.textContent=x.t);done()};if(still){end();return}
+  all.forEach(x=>{x.a=el('span');x.b=el('span',x.t);x.b.style.visibility='hidden';x.e.replaceChildren(x.a,x.b)});typing=end;
+  timer=setInterval(()=>{const x=all[i];if(!x){end();return}if(c<0){c++;return}c=Math.min(x.t.length,c+2);x.a.textContent=x.t.slice(0,c);x.b.textContent=x.t.slice(c);if(c===x.t.length){i++;c=x.e.matches('#fl span')?-14:x.e.matches('div>span:last-child')?-7:0;if(all[i]&&all[i].e.closest('#list,#fin'))all[i].e.scrollIntoView({block:'nearest'})}},16)}
+const soon=o=>talk?queue.push(o):box(o);
+// Take one step towards the player. Distances are measured outwards from the player, and a chaser
+// won't turn back on itself unless that is clearly shorter, so it doesn't dither between two routes.
+function chaseStep(n,limit){const key=(x,y)=>x+','+y,dist=new Map([[key(P.x,P.y),0]]),q=[[P.x,P.y]],D=[[1,0],[-1,0],[0,1],[0,-1]];
+  while(q.length){const [x,y]=q.shift(),d=dist.get(key(x,y));for(const [a,b] of D){const X=x+a,Y=y+b,k=key(X,Y);if(dist.has(k)||!L.rows[Y]||!L.rows[Y][X]||limit&&!limit(X,Y)||solid(X,Y))continue;const who=at(X,Y);if(who&&who!==n)continue;dist.set(k,d+1);if(!who)q.push([X,Y])}}
+  if(dist.get(key(n.x,n.y))===1)return;
+  const gx=Math.abs(P.x-n.x),gy=Math.abs(P.y-n.y);
+  const go=D.map(([a,b])=>{const x=n.x+a,y=n.y+b,d=dist.get(key(x,y));if(d===undefined||d===0)return null;const back=n.px===x&&n.py===y;return{x,y,cost:d+(back?3:0)+((a?gx<gy:gy<=gx)?.1:0)}}).filter(Boolean).sort((a,b)=>a.cost-b.cost)[0];
+  if(go){n.px=n.x;n.py=n.y;n.x=go.x;n.y=go.y}}
+function move(dx,dy){if(talk||over||!running)return;const x=P.x+dx,y=P.y+dy;if(!L.rows[y]||!L.rows[y][x]){if(L.edge)L.edge();return}const n=at(x,y);if(n){L.meet(n);return}if(L.bump(L.rows[y][x],x,y)||solid(x,y))return;P.x=x;P.y=y;steps++;L.step(L.rows[y][x],x,y);draw();const c=cast.find(n=>n.w&&!n.d&&Math.abs(n.x-P.x)+Math.abs(n.y-P.y)===1);if(c&&!talk)L.meet(c)}
+const KEYS={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+function halt(){clearInterval(pace);held=null}
+function walk(d,by){halt();held=by;move(...d);if(held)pace=setInterval(()=>talk||over?halt():move(...d),PACE)}
+function flash(t,cls){const f=el('div',null,'flash '+(cls||''));f.append(...[...(' '+t+' ')].map(c=>el('i',c===' '?'':c)));f.setAttribute('aria-hidden','true');f.onanimationend=()=>f.remove();$('v').querySelectorAll('.flash').forEach(e=>e.remove());$('v').appendChild(f);if(still)setTimeout(()=>f.remove(),1500);const c=$('clock');c.classList.remove('hit');void c.offsetWidth;c.classList.add('hit')}
+
+/* ===== level 1: the park ===== */
+let funds,gifts,meaningful,dinner,canapes,eaten,bumps,parkTime,cues;
+const NAR=CONTENT.narrator,narrate=t=>soon({who:'Narrator',say:'“'+t+'”',opts:[['Continue',()=>{}]],pause:true});
+const met=k=>cast.filter(n=>n.k===k&&n.d).length,total=k=>cast.filter(n=>n.k===k).length;
+function describe(k){const d=CONTENT.tileDescriptions[k],t=[d.default].concat(d.alternative||[]),i=bumps[k]||0;bumps[k]=i+1;$('al').textContent=t[i%t.length]}
+const PARK={cls:'park',rows:PARK_ROWS,tiles:PARK_TILES,labels:PARK_LABELS,solid:'#kbiocBWw',start:[2,6],
+  people:()=>[...CONTENT.voters.map(v=>({g:GLYPH[v.id],x:v.at.x,y:v.at.y,data:v,k:v.id==='journalist'?'press':'voter',c:v.id==='journalist'?'#c2362b':'#1a5fb4'})),...CONTENT.ambientVoters.map(a=>({g:'v',x:a.x,y:a.y,k:'extra',c:'#a8c4dc',f:'#33506e'})),...CONTENT.donors.map(d=>({g:'D',x:d.at.x,y:d.at.y,data:d,k:'donor',c:'#b9862a'}))],
+  draw(){$('st').replaceChildren(el('div','Voters met '+met('voter')+'/'+total('voter')),el('div','Donors met '+met('donor')+'/'+total('donor')))},
+  meet(n){if(n.k==='extra'){$('al').textContent='Voter stares at you blankly.';return}if(n.d){$('al').textContent='You have already spoken to '+n.data.name+'.';return}ask(n,0)},
+  bump(c,x,y){if(c==='+'&&!dinner){$('al').textContent='The doors are closed. The dinner opens once you have pressed the flesh in the park. ('+met('voter')+' of '+total('voter')+' voters met.)';return true}
+    if(c==='c'){const k=x+','+y;if(eaten[k])$('al').textContent=CONTENT.tileDescriptions.canapeTable.empty;else{eaten[k]=1;canapes++;$('al').textContent=CONTENT.tileDescriptions.canapeTable.default;narrate(NAR[canapes===1?'canape1':canapes===2?'canape2':'canape3plus'])}return true}
+    if(c==='o')describe('tables');if(c==='w')describe('pond');return false},
+  step(c,x,y){const k={t:'trees',h:'plants'}[c];if(k&&L.was!==k)describe(k);L.was=k;const j=cast.find(n=>n.k==='press');
+    if(steps===6){j.w=true;narrate("Alert! We've just spotted a journalist looking for you in the park. Avoid them at all costs.")}else if(j.w&&!j.d&&x<40&&Math.floor(steps*PRESS)>Math.floor((steps-1)*PRESS))chaseStep(j,X=>X<37)},
+  tick(dt){if(P.x<40){parkTime+=dt;if(parkTime>=120&&!cues.linger){cues.linger=1;narrate(NAR.parkOver2Minutes)}}if(left<=30&&!cues.last){cues.last=1;narrate(NAR.last30Seconds)}},
+  timeUp(){night()}};
+function ask(n,q){const d=n.data.questions[q],opts=[...d.options].sort((a,b)=>star(b)-star(a));
+  box({who:n.data.name+(n.data.topic?' ('+n.data.topic+')':''),say:(d.aside?'['+d.aside+'] ':'')+'“'+d.prompt+'”',count:true,opts:opts.map(o=>[o.say,()=>answer(n,q,o),star(o)])})}
+// The game recommends platitudes to the public and total surrender to donors.
+function star(o){return o.type==='promiseEverything'||o.type==='platitude'&&!CONTENT.donors.some(d=>d.questions.some(q=>q.options.includes(o)))?1:0}
+function answer(n,q,o){const bad=star(o);if(o.type==='meaningful')meaningful++;
+  const m=o.alert.match(/Funds \+?£([\d,]+)/),cash=m?+m[1].replace(/,/g,''):0;
+  if(n.k==='donor')gifts.push({name:n.data.name.replace(/^The /,''),cash,sold:o.type==='promiseEverything'});
+  const r=/^[\[(]/.test(o.reply)?o.reply:'“'+o.reply+'”';
+  box({who:n.data.name,say:(o.aside?'['+o.aside+'] ':'')+(o.replyAside?'['+o.replyAside+'] ':'')+r,added:o.alert,tone:bad&&n.k!=='press'?'b':'k',opts:[['Continue',()=>{
+    if(cash){funds+=cash;purse()}
+    if(n.data.questions[q+1]){ask(n,q+1);return}
+    n.d=true;if(!dinner&&met('voter')===total('voter')){dinner=true;narrate(NAR.allVotersSpokenTo)}
+    if(met('donor')===total('donor'))night()}]]})}
+function purse(){$('sum').textContent='£'+funds.toLocaleString('en-GB');$('heap').textContent='£ '.repeat(funds>=1e6?Math.round(funds/1e6)*4:funds?1:0)}
+function startPark(){load(PARK);PARK.was='';funds=0;gifts=[];meaningful=0;dinner=false;canapes=0;eaten={};bumps={};parkTime=0;cues={};left=PARK_SECONDS;
+  $('pa').replaceChildren(el('h1','Campaign funds'));for(const i of ['sum','heap']){const d=el('div');d.id=i;$('pa').appendChild(d)}purse();clock();running=true;draw();narrate(NAR.enterPark)}
+
+/* ===== election night: cash becomes time ===== */
+let nightRun=0;const wait=t=>new Promise(r=>setTimeout(r,still?0:t));
+async function night(){halt();over=true;running=false;queue=[];talk=false;$('veil').hidden=true;const id=++nightRun;$('night').hidden=false;$('ng').hidden=true;$('nr').replaceChildren();$('nc').textContent='';$('nm').textContent='';
+  let s=TIME.base;const show=()=>{$('nt').textContent='■'.repeat(Math.round(s/10));$('nk').textContent=fmt(s)};show();await wait(700);
+  for(const d of CONTENT.donors){const g=gifts.find(x=>'The '+x.name===d.name)||{name:d.name.replace(/^The /,''),cash:0};const add=g.sold?TIME.sellout:g.cash?TIME.scraps:0;
+    const r=el('div');r.append(el('span',g.name),el('span','£'+g.cash.toLocaleString('en-GB')+(add?'  +'+add+'s':''),g.sold?'b':''));$('nr').appendChild(r);r.lastChild.style.color=add?'#7fd6a8':'#8a88ad';await wait(650);
+    const parts=g.sold?7:add?3:0;for(let i=parts;i>0;i--){$('nc').textContent='£ '.repeat(g.sold?i*2:i);await wait(110);s+=add/parts;show()}$('nc').textContent=''}
+  s=Math.round(s);show();await wait(500);if(id!==nightRun)return;
+  const sold=gifts.filter(g=>g.sold).length,t=words(s)+' for the next level.';
+  $('nm').textContent=sold===3?'Your friends have bought you '+t+' Spend it wisely.':sold?'A few friends have bought you '+t:'You have the trust of the people, and '+t;
+  $('ng').hidden=false;$('ng').onclick=()=>{$('night').hidden=true;startHall(s)};$('ng').focus()}
+
+/* ===== level 2: parliament ===== */
+let bill,biz,maj,lines,warned;
+const HALL={cls:'hall',rows:HALL_ROWS,tiles:HALL_TILES,labels:HALL_LABELS,solid:' #nm=btOIpoQ',start:[7,55],
+  people:()=>N.map(n=>({...n})),
+  draw(){seats.forEach((s,i)=>s.style.color=i<seats.length*(12+maj)/32?'#dfe4fb':'#3a3754');$('st').replaceChildren(el('div','Business sentiment '+biz,'b'),el('div','Majority '+maj))},
+  meet(n){if(n.d)return;box({who:n.n,say:n.t,count:true,opts:[[n.r[0],()=>addLine(n,1),1],[n.h[0],()=>addLine(n,0)]]})},
+  bump(c){if(c==='Q'){vote();return true}return false},
+  step(){if(steps%2===0)cast.forEach(n=>{if(n.w&&!n.d&&Math.abs(n.x-P.x)+Math.abs(n.y-P.y)<=16)chaseStep(n)})},
+  tick(){if(left<=30&&!warned){warned=true;$('al').replaceChildren(el('div','Thirty seconds. The press are already laughing.','k'))}},
+  timeUp(){fail()}};
+// The reaction fills the box on its own. Only when it closes does the line reach the page and the clock jump.
+function addLine(n,r){n.d=1;n.pick=r;bill.push(r);
+  box({who:r?'':'Party official',say:r?n.r[1]:n.h[2],cls:r?'big':'big tell',opts:[['Continue',()=>{
+    const cost=r?DRAFT.easy:DRAFT.honest;$('bl').hidden=true;$('cl').appendChild(el('p',r?n.r[2]:n.h[1]));$('pa').scrollTop=$('pa').scrollHeight;
+    if(r){biz+=n.r[3];$('al').replaceChildren(el('div','STATESMANLIKE: Business sentiment +'+n.r[3],'y'))}else{maj-=LOSS;$('al').replaceChildren(el('div','RISK: Majority −'+LOSS,'k'))}
+    left-=cost;clock();flash('−'+cost+' SECONDS');if(left<=0)fail()}]]})}
+const ledger=ok=>[...cast.filter(n=>n.d).map(n=>[(n.pick?n.r[2]:n.h[1]).replace(/\.$/,''),ok?'PASSED':'STUCK IN COMMITTEE',ok?'b':'k']),...cast.filter(n=>!n.d).map(n=>[n.h[1],'STUCK IN COMMITTEE','k'])];
+function vote(){const c=bill.length,g=bill.filter(x=>!x).length,by=maj>0?'Passed by '+maj+(maj===1?' vote. ':' votes. '):'Passed on the Speaker’s casting vote. ';
+  box({who:'The Speaker',say:c?'“Is this your legacy?”':'“This page is blank.”',opts:[['Yes. Put it to a vote.',()=>{over=true;box({who:'The Speaker',say:!c?'Passed unanimously. Commentators praise your restraint.':g===N.length?by+'Every line of it will make a real difference to the people. The party would like you to apologise.':g===c?by+'The gallery is silent. Important people stop answering your calls.':!g?'Passed to a standing ovation. They are already carving the plaque.':by+g+(g===1?' line':' lines')+' might actually help someone. Officials are looking into it.',list:ledger(true),typed:true,opts:[['Continue',career,1]]})},1],['Not yet.',()=>{}]]})}
+/* ===== level 3: post-political career ===== */
+let route,outcome,wealth,badge,con,floor;
+function career(){outcome=cast.map(n=>n.d?n.pick?'star':'honest':'stuck');const h=outcome.filter(x=>x==='honest').length,c=outcome.filter(x=>x==='star').length;
+  route=h&&!c?'honest':c>h?'sellout':'middling';route==='honest'?startHome():startAtlas();
+  box({who:'Post-political career',say:{honest:'Nobody has offered you a job.',middling:'You have one meeting in the diary, with a company called Project Atlas.',sellout:'Everyone at a company called Project Atlas would love to meet you.'}[route],opts:[['Continue',()=>{}]]})}
+function wealthPanel(){$('pa').replaceChildren(el('h1','Personal wealth'));for(const i of ['sum','heap']){const d=el('div');d.id=i;$('pa').appendChild(d)}showWealth()}
+function showWealth(){$('sum').textContent=!wealth?'£11.40':'£'+wealth.toLocaleString('en-GB');$('heap').textContent='£ '.repeat(Math.ceil(wealth/1e6)||1)}
+function earn(v,t){wealth+=v;showWealth();flash(t,'gain')}
+// Honest: the park again, in flower, with a way out on the left.
+const HOME={...PARK,cls:'park free',free:true,start:[43,16],rows:PARK_ROWS.map((r,y)=>y===6?'pp'+r.slice(2):[...r].map((c,x)=>c==='g'&&x<39&&(x*5+y*3)%11===0?'F':c).join('')),
+  tiles:{...PARK_TILES,F:['*','#d9568a',G]},
+  people(){const got=[],spots=[[31,13],[21,9],[8,9]];N.forEach((n,i)=>{const t=THANKS[n.h[1]];if(outcome[i]==='honest'&&got.length<3&&!got.some(g=>g[0]===t[0]))got.push(t)});
+    for(const v of [['Nurse','N'],['Tenant','T'],['Commuter','C'],['Parent','P']])if(got.length<3&&!got.some(g=>g[0]===v[0]))got.push([...v,...TRIED]);
+    return[...got.map((t,i)=>({g:t[1],x:spots[i][0],y:spots[i][1],t,c:t[1]==='J'?'#c2362b':'#1a5fb4',w:true})),...CONTENT.ambientVoters.map(a=>({g:'v',x:a.x,y:a.y,c:'#a8c4dc',f:'#33506e'}))]},
+  draw(){$('st').textContent='The way home is on the left.'},
+  meet(n){if(!n.t){$('al').textContent='Voter waves at you.';return}if(n.d)return;n.d=true;box({say:n.t[2],who:n.t[0],cls:'big',opts:[['Continue',()=>box({who:'Political advisor',say:n.t[3],cls:'big tell',opts:[['Continue',()=>{}]]})]]})},
+  bump(c){if(c==='+'){$('al').textContent='The doors are closed.';return true}if(c==='w'){describe('pond')}return false},
+  step(c){const k={t:'trees',h:'plants'}[c];if(k&&HOME.was!==k)describe(k);HOME.was=k;if(steps%2===0)cast.forEach(n=>{if(n.w&&!n.d&&Math.abs(n.x-P.x)+Math.abs(n.y-P.y)<=12)chaseStep(n)})},
+  edge(){if(P.x>1)return;box({who:'Political advisor',say:LEAVING,cls:'big tell',opts:[['Keep walking',finale]]})}};
+function startHome(){load(HOME);bumps={};wealth=0;wealthPanel();running=true;draw()}
+// Middling and sellout: the offices of Project Atlas.
+const ATLAS={cls:'atlas free',free:true,tiles:ATLAS_TILES,solid:"#D≡=▒▬♣▦CO1234*~|,",
+  people:()=>FLOORS[floor].staff.map(([g,name,x,y,dir,from,to,every])=>({g,name,x,y,dir,from,to,every,way:1,w:!!dir,c:g==='E'?'#2a2438':'#1a5fb4'})),
+  draw(){$('st').textContent='Level '+(floor+1)+' of 5. '+(!badge?'You need a badge from reception.':floor<4?'Take the stairs. The CEO is on level 5.':'The CEO is in.')},
+  meet(n){if(n.d)return;if(n.g==='E'){scene(n,route==='sellout'?ATLASDEAL:OFFER,0);return}if(n.g==='R'&&route==='middling'){desk(n);return}
+    const t=(route==='sellout'?HINTS:CHATTER)[n.g];box({who:n.name,say:t[0],opts:[['Continue',()=>doubt(n,t)]]})},
+  bump(c){if(c==='^'&&!badge){$('al').textContent='You can’t go upstairs until you have a badge.';return true}
+    if(c==='D'){$('al').textContent=badge?'The building has your badge now. You are not leaving.':'You’ve only just arrived.';return true}
+    if(ATLAS_DESC[c]){const d=ATLAS_DESC[c],i=bumps[c]||0;bumps[c]=i+1;$('al').textContent=d[i%d.length]}return false},
+  step(c){if(c==='^'){climb(floor+1);return}for(const n of cast){if(!n.dir||n.d||steps%n.every)continue;let v=n[n.dir]+n.way;if(v<n.from||v>n.to){n.way=-n.way;v=n[n.dir]+n.way}const x=n.dir==='x'?v:n.x,y=n.dir==='y'?v:n.y;if(x===P.x&&y===P.y||at(x,y)){n.way=-n.way;continue}n.x=x;n.y=y}}};
+// Go to a floor. Everyone starts somewhere different on their rounds each time.
+function climb(f){floor=f;const F=FLOORS[f];ATLAS.rows=F.rows;ATLAS.labels=F.labels;ATLAS.start=F.start;halt();load(ATLAS);for(let i=Math.floor(Math.random()*40);i>0;i--){steps++;ATLAS.step('.')}steps=0;
+  running=true;draw();$('al').textContent=f===1?'You take the stairs. The lift has been temporarily out of order since March.':'';flash('LEVEL '+(f+1),'floor')}
+function startAtlas(){bumps={};wealth=0;badge=false;con=CONSCIENCE;wealthPanel();climb(0)}
+function showCon(){if(!$('con')){const h=el('h1','Your conscience');h.id='ch';const d=el('div');d.id='con';$('pa').append(h,d)}$('con').replaceChildren(el('span','■'.repeat(Math.max(0,con))),el('span','■'.repeat(CONSCIENCE-Math.max(0,con)),'lost'));$('con').setAttribute('aria-label',con+' of '+CONSCIENCE)}
+// Your conscience speaks up. Waving it away costs one hit, and a weaker excuse costs two.
+// Once you've reached the CEO it can't stop you any more.
+function mind(q,a,b,next,safe){const hit=v=>()=>{con=safe?Math.max(1,con-v):con-v;showCon();flash('CONSCIENCE −'+v,'hurt');if(con<=0)crack();else next()};
+  box({who:'Your conscience',say:q,cls:'mind',count:true,opts:[[a,hit(HIT.easy),1],[b,hit(HIT.weak)]]})}
+function doubt(n,t){mind(t[1],t[2],t[3],()=>{n.d=true;if(n.g==='R'){badge=true;soon({who:'Narrator',say:'That was your conscience. It won’t survive many hits like that, so whatever you do, don’t speak to everyone. Keep out of their way and get to the CEO on level 5.',opts:[['Continue',()=>{}]]})}
+  if(route==='sellout'){wealth+=MEETING;showWealth();setTimeout(()=>{if(L===ATLAS&&!over)flash('+£10,000,000','gain')},still?0:1100)}})}
+function desk(n){box({who:n.name,say:'“Do you have an appointment?”',count:true,opts:[['I used to run the country.',()=>box({who:n.name,say:'“Is that a yes?”',opts:[['Continue',()=>desk(n)]]}),1],['I have a meeting with the CEO.',()=>box({who:n.name,say:'“Here’s your badge. It says Visitor. They all do.”',opts:[['Continue',()=>doubt(n,CHATTER.R)]]})]]})}
+function scene(n,script,i){const t=script[i];if(!t){n.d=true;const pay=route==='sellout'?8200000:1400000;wealth+=pay;showWealth();flash('+£'+pay.toLocaleString('en-GB'),'gain');
+    if(route==='sellout')box({say:'Your conscience has left the building. Its badge has been deactivated.',cls:'big',opts:[['Continue',finale]]});else box({say:'Your conscience is asked to wait in reception.',cls:'big',opts:[['Continue',finale]]});return}
+  const next=()=>scene(n,script,i+1);if(t.mind){mind(t.mind,t.a,t.b,next,true);return}
+  const answer=x=>()=>box({who:n.name,say:x[1],cls:'big',opts:[['Continue',next]]});box({who:n.name,say:t.say,count:true,opts:[[t.a[0],answer(t.a),1],[t.b[0],answer(t.b)]]})}
+function crack(){route='quit';wealth=0;showWealth();box({who:'Your conscience',say:'Enough.',cls:'big',opts:[['Continue',()=>box({say:'You put your badge down on the nearest desk and walk out. Nobody can find the form for that.',opts:[['Leave',finale]]})]]})}
+
+/* ===== the final screen ===== */
+const BS=String.fromCharCode(92);
+function town(){const W=36,H=6,sky={honest:'#bfe3f2',quit:'#bfe3f2',middling:'#cfd2dc',sellout:'#7c7fa8'}[route],land={honest:'#cfe3b4',quit:'#cfe3b4',middling:'#d8d4c0',sellout:'#a9a6bd'}[route],g=[...Array(H)].map((_,y)=>[...Array(W)].map(()=>['','',y<H-1?sky:land]));
+  const put=(x,y,t,f,b)=>[...t].forEach((c,i)=>{g[y][x+i]=[c===' '?'':c,f,b||g[y][x+i][2]]}),wall=['#e9835f','#5f9bd1','#e3b23c','#8b6fc0','#4fa58a'];
+  outcome.forEach((o,i)=>{const x=1+i*3;if(o==='honest'){put(x,3,'/'+BS,'#a33b2a');put(x,4,'▪▪','#fff6c9',wall[i%5]);put(x,5,'v','#fff','#1a5fb4')}
+    else if(o==='star'){for(let y=i%3?1:0;y<5;y++)put(x,y,y%2?'££':'▪▪',y%2?'#ffd9d2':'#f3b9ae','#c4422f')}else put(x,4,i%2?'. ':' .','#6b6f66')});
+  if(route==='honest'||route==='quit'){put(32,4,'♣♣','#2f7a3d');put(31,5,'vv','#fff','#1a5fb4');put(34,5,'@','#000','#ffd84a')}
+  if(route==='middling'){put(29,5,'      ','#000','#9c7a4d');put(33,4,'@','#000','#ffd84a')}
+  if(route==='sellout'){put(32,1,BS+'o/','#fff');put(32,2,' | ','#fff');put(32,3,'/ '+BS,'#fff');put(32,4,'YOU','#1b1a2b','#dfe4fb');put(1,5,'v','#fff','#5d6a86');put(3,5,'v','#fff','#5d6a86');put(5,5,'v','#fff','#5d6a86')}
+  return g.map(r=>{const d=el('div');r.forEach(([c,f,b])=>{const i=el('i',c);i.style.color=f;i.style.background=b;d.appendChild(i)});return d})}
+function finale(){halt();over=true;running=false;queue=[];$('veil').hidden=true;talk=false;const v=VERDICT[route],row=(t,c)=>{const d=el('div');d.append(el('span',t,c));return d},did=[],never=[];
+  outcome.forEach((o,i)=>{if(o==='stuck')never.push(N[i].h[1]);else did.push(row(RECORD[i][o==='honest'?0:1],o==='honest'?'b':'y'))});
+  if(!did.length)did.push(row('Nothing. Your bill was blank.','y'));
+  $('fh').textContent=v.title;$('fh').style.color=v.col;
+  $('fl').replaceChildren(row('Because of you:','q'),...did,...(never.length?[row('Still stuck in committee:','q'),row(never.join('; ')+'.','z')]:[]),row('And after politics:','q'),row(v.job,route==='honest'||route==='quit'?'b':'y'),row('You are worth '+(wealth?'£'+wealth.toLocaleString('en-GB'):'£11.40')+'.','z'));
+  $('ft').replaceChildren(...town());$('fc').textContent='';$('fr').textContent='';
+  $('fg').replaceChildren(el('small','★ Recommended'),'[1] '+v.again);$('fg').onclick=()=>{if(!typing)title()};
+  $('fin').hidden=false;$('fin').scrollTop=0;$('ft').className='off';$('fg').className='off';
+  typeOut([...$('fl').querySelectorAll('div>span')],()=>{$('ft').className='';setTimeout(()=>{$('fc').textContent='The town you left behind';$('fr').textContent='The game recommended an answer '+asked+' times. You '+(followed===0?'never took it':'took it '+(followed===asked?'every time':followed===1?'once':followed+' times'))+'. '+v.sum;
+    typeOut([$('fc'),$('fr')],()=>{$('fg').className='';$('fg').scrollIntoView({block:'nearest'});$('fg').focus({preventScroll:true})})},still?0:900)})}
+function fail(){over=true;queue=[];const c=bill.length;box({who:'LAUGHING STOCK',cls:'bad',say:c?'You ran out of time to pass your own bill. It was '+c+(c===1?' line':' lines')+' long.':'You ran out of time to pass a blank piece of paper.',added:'Tomorrow’s front page: “NOTHING ACHIEVED, SLOWLY”',list:ledger(false),typed:true,opts:[['Try to be taken seriously',title]]})}
+function startHall(s){load(HALL);bill=[];biz=0;maj=20;warned=false;left=s;$('pa').replaceChildren(el('h1','The Legacy Bill'));for(const i of ['cl','bl']){const d=el('div');d.id=i;$('pa').appendChild(d)}$('bl').textContent='Blank... for now.';clock();running=true;draw();
+  box({who:'Your legacy',say:'You have '+words(s)+' to pass the bill you will be remembered for. Each policy choice costs time. Make sure to get it passed by the Speaker (&) before time runs out!',opts:[['Begin',()=>{},1]],pause:true})}
+
+/* ===== title, clock and controls ===== */
+function title(){nightRun++;$('night').hidden=$('fin').hidden=true;asked=followed=0;startPark();$('veil').hidden=true;talk=false;queue=[];
+  box({who:'Centrist Simulator',say:'Win an election. Pass a bill. Try not to fix anything.',added:matchMedia('(pointer:coarse)').matches?'Move with the arrow buttons. Walk into people to talk. Tap an answer to choose it.':'Move with the arrow keys or WASD. Walk into people to talk. Press 1 or 2, or click, to answer.',opts:[['Start the campaign',()=>narrate(NAR.enterPark),1]],pause:true})}
+// The clock runs during conversations, and waits for the narrator and for a hidden tab.
+setInterval(()=>{const now=Date.now(),dt=(now-last)/1000;last=now;if(!running||over||paused||L.free||document.hidden)return;left-=dt;clock();if(left<=0){L.timeUp();return}L.tick(dt)},200);
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();
+  if(!$('night').hidden){if((k==='1'||k==='enter')&&!$('ng').hidden&&!e.repeat){e.preventDefault();$('ng').click()}return}
+  if(typing){if(!e.repeat&&(k===' '||k==='enter'||k==='1')){e.preventDefault();typing()}return}
+  if(!$('fin').hidden){if((k==='1'||k==='enter')&&!$('fg').className&&!e.repeat){e.preventDefault();$('fg').click()}return}
+  if(talk){const o=$('ops').children,b=o[k-1]||((k==='enter'||k===' ')&&o.length===1&&o[0]);if(b&&!e.repeat){e.preventDefault();b.click()}else if(k.startsWith('arrow'))e.preventDefault();return}
+  const d=KEYS[k];if(d){e.preventDefault();if(!e.repeat)walk(d,k)}});
+addEventListener('keyup',e=>{if(e.key.toLowerCase()===held)halt()});addEventListener('blur',halt);
+document.querySelectorAll('#pad button').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();walk(b.dataset.d.split(',').map(Number),'pad')};b.onpointerup=b.onpointerleave=b.onpointercancel=halt;b.oncontextmenu=e=>e.preventDefault()});
+$('veil').addEventListener('click',e=>{if(typing&&!e.target.closest('button'))typing()});
+$('fin').addEventListener('click',e=>{if(typing&&!e.target.closest('button'))typing()});
+sizeUp();addEventListener('resize',()=>{sizeUp();cam()});new ResizeObserver(()=>{if(L)cam()}).observe($('v'));title();
 }
-function esc(c){return c==="&"?"&amp;":c==="<"?"&lt;":c===">"?"&gt;":c}
-
-/* ---------- Part 2: TWO ROOMS ---------- */
-var tutRows=[
-"#######################",
-"#.........#...........#",
-"#.........#...........#",
-"#.........+...........+",
-"#.........#...........#",
-"#.........#...........#",
-"#######################"];
-var tutGrid=tutRows.map(function(r){return r.split("")});
-var DOOR_TO_CH1={x:22,y:3};
-var player={x:2,y:4},npc={x:6,y:2},table={x:16,y:3};
-var tutTalking=false;
-var tutAdvisorDone=false;
-var tutIntroOpen=true;
-var introOutcome=null;
-
-function drawTut(){
-  var out="";
-  for(var y=0;y<tutGrid.length;y++){
-    for(var x=0;x<tutGrid[y].length;x++){
-      var c=tutGrid[y][x],cls="";
-      if(x===player.x&&y===player.y){c="@";cls="p"}
-      else if(x===npc.x&&y===npc.y){c="P";cls="n"}
-      else if(x===table.x&&y===table.y){c="T";cls="t"}
-      else if(c==="+")cls="d";
-      else if(c==="#")cls="w";
-      else if(c===".")cls="w";
-      out+=cls?'<span class="'+cls+'">'+c+'</span>':c;
-    }
-    out+="\n";
-  }
-  mapEl.innerHTML=out;
-}
-function tutOpenTalk(){
-  if(tutAdvisorDone){
-    say('PR Advisor: "Remember, keep it simple."');
-    return;
-  }
-
-  tutTalking=true;
-  say('PR Advisor: "I have a busy day planned for you. Meeting voters first, then an important donor dinner. Just don\'t say anything stupid, OK?"');
-
-  showOptions([
-    "[1] I just want to make a real difference to people's lives!",
-    "[2] I will do as I'm told, don't worry."
-  ],tutChoose);
-}
-
-function tutChoose(i){
-  if(!tutTalking)return;
-
-  tutTalking=false;
-  tutAdvisorDone=true;
-  introOutcome=i===0?"idealistic":"compliant";
-
-  clearOpts();
-
-  if(i===0){
-    say('You: "I just want to make a real difference to people\'s lives!"\n\nSYSTEM ALERT: Your enthusiasm makes the Party very concerned. Apparatchik confidence -10.');
-  }else{
-    say('You: "I will do as I\'m told, don\'t worry."\n\nSYSTEM ALERT: We love that can-do attitude! You\'ll go far. +27 career prospects.');
-  }
-}
-function moveTut(dx,dy){
-  if(tutIntroOpen||tutTalking)return;
-  var nx=player.x+dx,ny=player.y+dy;
-  if(nx===npc.x&&ny===npc.y){tutOpenTalk();drawTut();return}
-  if(nx===table.x&&ny===table.y){say("A plain table. Nothing on it.");return}
-  if(nx===DOOR_TO_CH1.x&&ny===DOOR_TO_CH1.y){
-    if(!tutAdvisorDone){
-      say("The PR Advisor blocks your way. Have a word with them first.");
-      return;
-    }
-    startChapter1();
-    return;
-  }
-  var c=tutGrid[ny]&&tutGrid[ny][nx];
-  if(!c||c==="#"){return}
-  player.x=nx;player.y=ny;
-  if(c==="+")say("You pass through the door.");
-  else if(player.x>10)say("A small room with a table. There is another door on the east wall.");
-  else say("");
-  drawTut();
-}
-
-/* ---------- Part 3: CHAPTER 1 ---------- */
-var B62="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-var CH_SECONDS=300;   // length of the chapter
-var PARK_LINGER=120;  // seconds in the park before the narrator complains
-var LAST_CALL=30;     // narrator warning when this many seconds are left
-var PARK_MAX_X=39;    // anything at this column or to the left is "the park"
-var ch=null;          // all the state for the current Chapter 1 run
-
-function startChapter1(){
-  if(typeof CHAPTER1_MAP==="undefined"||typeof CHAPTER1_CONTENT==="undefined"){
-    say("The door is stuck. (The Chapter 1 files did not load. Check that maps/chapter1-map.js and content/chapter1-content.js are in the repo.)");
-    return;
-  }
-  var M=CHAPTER1_MAP,C=CHAPTER1_CONTENT;
-  mode="ch1";
-  document.documentElement.classList.add("ch1");
-  titleEl.textContent="CHAPTER 1: ELECTION";
-  clearOpts();
-  ch={
-    M:M,C:C,
-    // the map as a grid of characters (people are lifted out below)
-    grid:M.rows.map(function(r){return Array.from(r)}),
-    player:{x:M.start.x,y:M.start.y},
-    npcs:[],ambient:[],
-    convo:null,pending:[],popupQueue:[],popupOpen:false,popupAt:0,seen:{},
-    dinnerOpen:false,ended:false,
-    steps:0,journalistAlerted:false,
-    startedAt:Date.now(),last:Date.now(),parkSecs:0,cues:{},
-    canapes:0,eaten:{},bumps:{},funds:0,
-    tally:{meaningful:0,platitude:0,promiseEverything:0}
-  };
-  C.voters.forEach(function(v){
-    ch.npcs.push({
-      kind:v.id==="journalist"?"journalist":"voter",
-      name:v.name,
-      topic:v.topic,
-      x:v.at.x,
-      y:v.at.y,
-      data:v,
-      done:false
-    });
-  });
-
-  C.donors.forEach(function(d){
-    ch.npcs.push({
-      kind:"donor",
-      name:d.name,
-      x:d.at.x,
-      y:d.at.y,
-      data:d,
-      done:false
-    });
-  });
-
-  C.ambientVoters.forEach(function(a){
-    ch.ambient.push({x:a.x,y:a.y});
-  });
-
-  // Each person is drawn with the letter the map has for them.
-  // The ground underneath them is then cleared.
-  ch.npcs.forEach(function(n){
-    n.glyph=ch.grid[n.y][n.x];
-    ch.grid[n.y][n.x]=" ";
-  });
-  ch.ambient.forEach(function(a){
-    a.glyph=ch.grid[a.y][a.x];
-    ch.grid[a.y][a.x]=" ";
-  });
-  ch.grid[M.start.y][M.start.x]=" ";
-
-  popupEl.hidden=true;
-  clearLog();
-  add("You step out into the park.","dim");
-  narrate(C.narrator.enterPark);
-  updateHud();
-  drawCh1();
-}
-
-function paletteStyle(key){
-  var P=ch.M.palette;
-  if(key<0){
-    var q=P[-1-key];
-    return "color:#5a5f5a;background:"+q[1];
-  }
-  var p=P[key];
-  return "color:"+p[0]+";background:"+p[1]+(p[2]?";font-weight:bold":"");
-}
-
-function drawCh1(){
-  var M=ch.M,out="",chars,keys,x,y;
-
-  for(y=0;y<M.height;y++){
-    chars=[];
-    keys=[];
-
-    // Draw the underlying map and its original colours.
-    for(x=0;x<M.width;x++){
-      chars[x]=ch.grid[y][x];
-      keys[x]=B62.indexOf(M.colorRows[y].charAt(x));
-    }
-
-    // Ambient voters are always yellow.
-    ch.ambient.forEach(function(a){
-      if(a.y===y){
-        chars[a.x]=a.glyph;
-        keys[a.x]=56;
-      }
-    });
-
-    // Voters and the journalist are yellow.
-    // Donors are orange.
-    ch.npcs.forEach(function(n){
-      if(n.y===y){
-        chars[n.x]=n.glyph;
-
-        if(n.kind==="voter"||n.kind==="journalist"){
-          keys[n.x]=56;
-        }
-
-        if(n.kind==="donor"){
-          keys[n.x]=54;
-        }
-
-        // Characters already spoken to fade out.
-        if(n.done){
-          keys[n.x]=-1-keys[n.x];
-        }
-      }
-    });
-
-    // Draw the player.
-    if(ch.player.y===y){
-      chars[ch.player.x]="@";
-      keys[ch.player.x]=19;
-    }
-
-    // Group adjacent characters with the same colour.
-    var run="",cur=null;
-
-    for(x=0;x<M.width;x++){
-      if(keys[x]!==cur){
-        if(cur!==null){
-          out+='<span style="'+paletteStyle(cur)+'">'+run+'</span>';
-        }
-        cur=keys[x];
-        run="";
-      }
-      run+=esc(chars[x]);
-    }
-
-    out+='<span style="'+paletteStyle(cur)+'">'+run+'</span>\n';
-  }
-
-  mapEl.innerHTML=out;
-}
-
-function metCount(kind){var n=0;ch.npcs.forEach(function(p){if(p.kind===kind&&p.done)n++});return n}
-function totalCount(kind){var n=0;ch.npcs.forEach(function(p){if(p.kind===kind)n++});return n}
-function fmtTime(s){s=Math.max(0,Math.ceil(s));var m=Math.floor(s/60),r=s%60;return(m<10?"0":"")+m+":"+(r<10?"0":"")+r}
-function updateHud(){
-  if(mode!=="ch1"||!ch){
-    timerEl.textContent="";
-    hudEl.textContent="";
-    return;
-  }
-
-  var left=CH_SECONDS-(Date.now()-ch.startedAt)/1000;
-  timerEl.textContent=fmtTime(ch.ended?0:left);
-
-  hudEl.textContent="VOTERS "+metCount("voter")+"/"+totalCount("voter")+
-    "   DONORS "+metCount("donor")+"/"+totalCount("donor")+
-    "   FUNDS £"+ch.funds.toLocaleString("en-GB");
-}
-
-/* Narrator pop-ups. The clock is paused while one is on screen. */
-function narrate(text){
-  if(ch.convo){ch.pending.push(text);return}
-  ch.popupQueue.push(text);
-  if(!ch.popupOpen){
-    ch.popupOpen=true;
-    ch.popupAt=Date.now();
-    showPopup();
-  }
-}
-function showPopup(){
-  popupText.textContent="“"+ch.popupQueue[0]+"”";
-  popupEl.hidden=false;
-}
-function closePopup(){
-  if(mode==="tutorial"&&tutIntroOpen){
-    tutIntroOpen=false;
-    popupEl.hidden=true;
-    return;
-  }
-
-  if(!ch||!ch.popupOpen)return;
-  ch.popupQueue.shift();
-  if(ch.popupQueue.length){
-    showPopup();
-    return;
-  }
-  var now=Date.now();
-  ch.startedAt+=now-ch.popupAt;
-  ch.last=now;
-  ch.popupOpen=false;
-  popupEl.hidden=true;
-  updateHud();
-}
-function flushNarrator(){
-  var q=ch.pending;
-  ch.pending=[];
-  q.forEach(narrate);
-}
-
-function npcAt(x,y){
-  var i;
-  for(i=0;i<ch.npcs.length;i++){
-    if(ch.npcs[i].x===x&&ch.npcs[i].y===y)return ch.npcs[i];
-  }
-  for(i=0;i<ch.ambient.length;i++){
-    if(ch.ambient[i].x===x&&ch.ambient[i].y===y)return{kind:"ambient"};
-  }
-  return null;
-}
-function tileAt(x,y){
-  var M=ch.M,name=M.overrides[x+","+y]||M.legend[ch.grid[y][x]];
-  return name?M.tiles[name]:null;
-}
-
-function moveJournalist(){
-  var j=null;
-
-  for(var i=0;i<ch.npcs.length;i++){
-    if(ch.npcs[i].kind==="journalist"){
-      j=ch.npcs[i];
-      break;
-    }
-  }
-
-  if(!j||j.done)return;
-
-  var dirs=[[0,-1],[1,0],[0,1],[-1,0]];
-  var queue=[{x:j.x,y:j.y,first:null}];
-  var seen={};
-
-  while(queue.length){
-    var current=queue.shift();
-    var key=current.x+","+current.y;
-
-    if(seen[key])continue;
-    seen[key]=true;
-
-    // Stop when the journalist reaches a square beside you.
-    if(
-      (current.x!==j.x||current.y!==j.y)&&
-      Math.abs(current.x-ch.player.x)+Math.abs(current.y-ch.player.y)===1
-    ){
-      j.x=current.first.x;
-      j.y=current.first.y;
-      return;
-    }
-
-    for(var d=0;d<dirs.length;d++){
-      var nx=current.x+dirs[d][0];
-      var ny=current.y+dirs[d][1];
-
-      if(nx<0||ny<0||nx>=ch.M.width||ny>=ch.M.height)continue;
-      if(nx>PARK_MAX_X)continue;
-      if(seen[nx+","+ny])continue;
-      if(nx===ch.player.x&&ny===ch.player.y)continue;
-      if(npcAt(nx,ny))continue;
-
-      var t=tileAt(nx,ny);
-      if(t&&t.solid)continue;
-
-      queue.push({
-        x:nx,
-        y:ny,
-        first:current.first||{x:nx,y:ny}
-      });
-    }
-  }
-}
-
-function moveCh(dx,dy){
-  if(ch.ended||ch.convo)return;
-  var p=ch.player,nx=p.x+dx,ny=p.y+dy,M=ch.M;
-  if(nx<0||ny<0||nx>=M.width||ny>=M.height)return;
-  var n=npcAt(nx,ny);
-  if(n){talkTo(n);return}
-  var t=tileAt(nx,ny);
-  if(t&&t.solid){bumpTile(nx,ny,t);return}
-  if(t&&t.interact==="door"){
-    if(!ch.dinnerOpen){
-      say("The doors are closed. The dinner opens once you have pressed the flesh in the park. ("+metCount("voter")+" of "+totalCount("voter")+" voters met.)");
-      return;
-    }
-    say("You pass through the door.");
-  }
-
-  p.x=nx;
-  p.y=ny;
-
-  ch.steps++;
-
-  if(ch.steps===6){
-    ch.journalistAlerted=true;
-    narrate("Alert! We've just spotted a journalist looking for you in the park. Avoid them at all costs.");
-  }else if(ch.journalistAlerted&&(ch.steps-6)%4===0){
-    moveJournalist();
-  }
-
-  if(t&&t.desc)describeOnce(nx,ny,t);
-  drawCh1();
-}
-
-// Walk-through scenery (plants, trees, pond): show its text the first time you step on each one.
-function describeOnce(x,y,t){
-  var key=x+","+y;
-  if(ch.seen[key])return;
-  ch.seen[key]=true;
-  var d=ch.C.tileDescriptions[t.desc];
-  if(!d)return;
-  var texts=[d["default"]];
-  if(d.alternative)texts.push(d.alternative);
-  var i=ch.bumps[t.desc]||0;
-  ch.bumps[t.desc]=i+1;
-  say(texts[i%texts.length]);
-}
-
-// Solid things with a text (tables, canape tables): you bump into them.
-function bumpTile(x,y,t){
-  if(!t.desc)return;
-  if(t.desc==="canapeTable"){eatCanape(x,y);return}
-  var d=ch.C.tileDescriptions[t.desc];
-  if(!d)return;
-  var texts=[d["default"]];
-  if(d.alternative)texts.push(d.alternative);
-  var i=ch.bumps[t.desc]||0;
-  ch.bumps[t.desc]=i+1;
-  say(texts[i%texts.length]);
-}
-function eatCanape(x,y){
-  var key=x+","+y;
-  var D=ch.C.tileDescriptions.canapeTable,N=ch.C.narrator;
-  if(ch.eaten[key]){say(D.empty);return}
-  ch.eaten[key]=true;
-  ch.canapes++;
-  say(D["default"]);
-  narrate(ch.canapes===1?N.canape1:ch.canapes===2?N.canape2:N.canape3plus);
-}
-
-/* ----- conversations ----- */
-function talkTo(n){
-   if(n.kind==="ambient"){clearLog();addNpc([{text:"Voter stares at you blankly."}]);return}
-  if(n.done){say("You have already spoken to "+n.name+".");return}
-  if(n.kind==="donor"&&!ch.dinnerOpen){say("(Come back after you have spoken to the voters in the park.)");return}
-  ch.convo={npc:n,qi:0,stage:"q"};
-  showQuestion();
-}
-function showQuestion(){
-  var c=ch.convo,n=c.npc,q=n.data.questions[c.qi];
-  clearLog();
- var lines=[{text:n.name+(n.topic?" ("+n.topic+")":""),cls:"who"}];
-  if(q.aside)lines.push({text:"["+q.aside+"]",cls:"who"});
-  lines.push({text:"“"+q.prompt+"”"});
-  addNpc(lines);
-  c.stage="q";
-  showOptions(q.options.map(function(o,i){return"["+(i+1)+"] "+o.say}),pickOption);
-}
-function pickOption(i){
-  var c=ch&&ch.convo;if(!c)return;
-  if(c.stage==="q"){
-    var o=c.npc.data.questions[c.qi].options[i];
-    if(o)answer(o);
-  }else if(c.stage==="next"){
-    c.qi++;
-    if(c.qi<c.npc.data.questions.length)showQuestion();else endConvo();
-  }
-}
-function answer(o){
-  var c=ch.convo,n=c.npc;
-  add("You: “"+o.say+"”"+(o.aside?"  ["+o.aside+"]":""),"dim");
-  var r=o.reply,first=r.charAt(0);
-addNpc([{text:(first==="["||first==="(")?r:n.name.replace(/^The /,"")+": “"+r+"”"}]);
-  if(o.replyAside)add("["+o.replyAside+"]","dim");
-  add("SYSTEM ALERT: "+o.alert,"al");
-  if(ch.tally[o.type]!==undefined)ch.tally[o.type]++;
-  var m=o.alert.match(/Funds \+?£([\d,]+)/);
-  if(m)ch.funds+=parseInt(m[1].replace(/,/g,""),10);
-  c.stage="next";
-  showOptions(["[1] Continue"],pickOption);
-  updateHud();
-}
-function endConvo(){
-  var n=ch.convo.npc,N=ch.C.narrator;
-  n.done=true;
-  ch.convo=null;
-  clearOpts();
-  add("(The conversation ends.)","dim");
-  flushNarrator();
-  if(!ch.dinnerOpen&&metCount("voter")===totalCount("voter")){
-    ch.dinnerOpen=true;
-    narrate(N.allVotersSpokenTo);
-  }
-  updateHud();
-  drawCh1();
-  if(metCount("donor")===totalCount("donor"))endChapter(true);
-}
-
-function endChapter(success){
-  ch.ended=true;ch.convo=null;
-  ch.popupQueue=[];ch.popupOpen=false;popupEl.hidden=true;
-  clearOpts();clearLog();
-  add(success?"CHAPTER 1 COMPLETE":"TIME'S UP","al");
-  add("Voters met: "+metCount("voter")+"/"+totalCount("voter"));
-  add("Donors met: "+metCount("donor")+"/"+totalCount("donor"));
-  add("Funds raised: £"+ch.funds.toLocaleString("en-GB"));
-  add("Answers given: "+ch.tally.meaningful+" meaningful, "+ch.tally.platitude+" platitude, "+ch.tally.promiseEverything+" promise-everything");
-  add("(Prototype scoring only. Chapter 2 does not exist yet. Press R to start again.)","dim");
-  showOptions(["[R] Play again"],function(){location.reload()});
-  updateHud();
-}
-
-/* the clock */
-setInterval(function(){
-  if(mode!=="ch1"||!ch||ch.ended)return;
-  if(ch.popupOpen){ch.last=Date.now();return}
-  var now=Date.now(),dt=(now-ch.last)/1000,elapsed=(now-ch.startedAt)/1000,N=ch.C.narrator;
-  ch.last=now;
-  if(ch.player.x<=PARK_MAX_X)ch.parkSecs+=dt;
-  if(ch.parkSecs>=PARK_LINGER&&!ch.cues.linger){ch.cues.linger=true;narrate(N.parkOver2Minutes)}
-  if(CH_SECONDS-elapsed<=LAST_CALL&&!ch.cues.last){ch.cues.last=true;narrate(N.last30Seconds)}
-  if(elapsed>=CH_SECONDS){endChapter(false);return}
-  updateHud();
-},250);
-
-/* ---------- Part 4: keyboard and buttons ---------- */
-function step(dx,dy){
-  if(mode==="ch1"){if(ch.popupOpen)return;moveCh(dx,dy)}
-  else moveTut(dx,dy);
-}
-
-document.addEventListener("keydown",function(e){
-  var k=e.key.toLowerCase();
-
-  if(mode==="tutorial"&&tutIntroOpen){
-    if(k==="1"||k==="enter"||k===" "){
-      e.preventDefault();
-      closePopup();
-    }
-    return;
-  }
-
-  if(mode==="tutorial"&&tutTalking){
-    if(k==="1")tutChoose(0);
-    else if(k==="2")tutChoose(1);
-    return;
-  }
-
-  if(mode==="ch1"){
-    if(ch.popupOpen){
-      if(k==="1"||k==="enter"||k===" "){
-        e.preventDefault();
-        closePopup();
-      }
-      return;
-    }
-    if(ch.ended){if(k==="r")location.reload();return}
-    if(ch.convo){
-      if(k==="1")pickOption(0);
-      else if(k==="2")pickOption(1);
-      else if((k==="enter"||k===" ")&&ch.convo.stage==="next"){
-        e.preventDefault();
-        pickOption(0);
-      }
-      return;
-    }
-  }
-
-  var m={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]}[k];
-  if(m){e.preventDefault();step(m[0],m[1])}
-});
-
-var dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
-document.querySelectorAll("#pad button").forEach(function(b){
-  b.onclick=function(){
-    var d=dirs[b.dataset.k];
-    step(d[0],d[1]);
-  };
-});
-document.getElementById("restart").onclick=function(){location.reload()};
-document.getElementById("popup-ok").onclick=closePopup;
-
-titleEl.textContent="SHADY BACKROOM";
-
-say("Your PR Advisor is waiting. There is a door on the east wall.");
-drawTut();
-
-popupText.textContent="Congratulations, you just won the party nomination. Now it's time to win an election. Listen to me and you'll go far.";
-popupEl.hidden=false;
-</script>
-
-<script src="maps/chapter2-map.js"></script>
-<script src="content/chapter2-content.js"></script>
-<script src="content/chapter2-engine.js"></script>
-
-</body>
-</html>
+</script></body></html>
